@@ -10,7 +10,7 @@ Use this skill to delegate web scraping tasks to the `scraper-agent` CLI, MCP se
 ## Capabilities
 - **0-API-Key Modes**: Supports `markdown_only` (returns Clean Markdown so the host AI can extract directly using its own model) and `css` (CSS selector extraction), plus `auto` (falls back cleanly to `markdown_only` when no external LLM key is configured).
 - **Multi-page & Pagination**: Supports `auto`, `url_pattern` (`?page={page}`), `click_selector`, and `infinite_scroll`, plus `max_pages`, `max_items`, and `page_numbers`.
-- **Smart Authentication (HITL) & Multi-User**: Detects login walls, 401/403, 2FA, and CAPTCHAs; isolates sessions and caches per `--profile-name`.
+- **Smart Authentication (HITL) & Multi-User**: Detects login walls, 401/403, 2FA, and CAPTCHAs; uses ephemeral job contexts and encrypted account snapshots; raw page cache is limited to unauthenticated `auth=none` jobs.
 - **Comprehensive Reports**: Exports `data.json`, `data.csv`, `report.md`, and `report.html` with token/cost telemetry and screenshots.
 
 ## How to Invoke
@@ -41,6 +41,8 @@ scraper-agent wizard
 ```
 
 ### Option 3: REST + WebSocket API (For Chat UIs / Web integrations)
+HTTP requires a local browser session or a configured bearer token; WebSocket and artifacts enforce the same principal. Private destinations require server-side approval. For SSO, explicitly approve additional trusted origins with `--auth-origin` / `auth_allowed_origins`.
+
 Start server:
 ```bash
 scraper-agent serve --port 8000

@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import os
+import shutil
+import tempfile
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -27,16 +31,28 @@ class SessionVault:
         if key_file.exists():
             return key_file.read_bytes().strip()
         key = Fernet.generate_key()
-        key_file.write_bytes(key)
-        key_file.chmod(0o600)
-        return key
+        fd, temporary = tempfile.mkstemp(dir=self._settings.data_dir, prefix=".key-")
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(key)
+                stream.flush()
+                os.fsync(stream.fileno())
+            try:
+                os.link(temporary, key_file)  # Publish a complete key without overwriting another creator.
+            except FileExistsError:
+                pass
+            return key_file.read_bytes().strip()
+        finally:
+            Path(temporary).unlink(missing_ok=True)
 
     @staticmethod
     def normalize_profile_name(name_or_url: str) -> str:
-        if "://" in name_or_url:
-            name_or_url = urlparse(name_or_url).netloc
-        name_or_url = name_or_url.split(":")[0].lower()
-        return re.sub(r"[^a-z0-9._-]", "_", name_or_url)
+        value = urlparse(name_or_url).netloc if "://" in name_or_url else name_or_url
+        value = value.lower()
+        if re.fullmatch(r"[a-z0-9][a-z0-9._-]*", value) and ".." not in value:
+            return value
+        slug = re.sub(r"[^a-z0-9._-]", "_", value).strip("._-") or "profile"
+        return f"{slug[:80]}_{hashlib.sha256(value.encode()).hexdigest()[:12]}"
 
     def _profile_path(self, profile_name: str) -> Path:
         safe = self.normalize_profile_name(profile_name)
@@ -52,8 +68,13 @@ class SessionVault:
         path = self._profile_path(profile_name)
         raw = json.dumps(storage_state, ensure_ascii=False).encode("utf-8")
         encrypted = self._fernet.encrypt(raw)
-        path.write_bytes(encrypted)
-        path.chmod(0o600)
+        fd, temporary = tempfile.mkstemp(dir=self._profiles_dir, prefix=".profile-")
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(encrypted)
+            os.replace(temporary, path)
+        finally:
+            Path(temporary).unlink(missing_ok=True)
         return path
 
     def load_storage_state(self, profile_name: str) -> Optional[Dict[str, Any]]:
@@ -67,7 +88,7 @@ class SessionVault:
             return None
 
     def load_merged_storage_state(self, profile_names: List[str]) -> Optional[Dict[str, Any]]:
-        """Load and merge cookies and origins across multiple saved profiles (e.g. target + SSO domain)."""
+        """Explicit ordered merge; the first profile wins. Crawl jobs load only their selected account."""
         cookies_by_key: Dict[tuple, Dict[str, Any]] = {}
         origins_by_origin: Dict[str, Dict[str, Any]] = {}
         found_any = False
@@ -79,11 +100,11 @@ class SessionVault:
             found_any = True
             for c in state.get("cookies", []):
                 key = (c.get("domain"), c.get("path"), c.get("name"))
-                cookies_by_key[key] = c
+                cookies_by_key.setdefault(key, c)
             for o in state.get("origins", []):
                 orig = o.get("origin")
                 if orig:
-                    origins_by_origin[orig] = o
+                    origins_by_origin.setdefault(orig, o)
 
         if not found_any:
             return None
@@ -92,16 +113,28 @@ class SessionVault:
             "origins": list(origins_by_origin.values()),
         }
 
+    def _purge_legacy_runtime(self) -> bool:
+        legacy = self._settings.data_dir / "browser_profiles"
+        existed = legacy.exists() or legacy.is_symlink()
+        if legacy.is_symlink():
+            legacy.unlink()
+        elif legacy.exists():
+            shutil.rmtree(legacy)
+        # Old versions used an ambiguous shared cache; logout invalidates it too.
+        from scraper_agent.crawler.cache import CrawlCache
+        CrawlCache(self._settings).clear()
+        return existed
+
     def delete_profile(self, profile_name: str) -> bool:
         path = self._profile_path(profile_name)
-        if path.exists():
-            path.unlink()
-            return True
-        return False
+        existed = path.exists()
+        path.unlink(missing_ok=True)
+        return self._purge_legacy_runtime() or existed
 
     def clear_all_profiles(self) -> int:
         count = 0
         for p in self._profiles_dir.glob("*.enc"):
             p.unlink()
             count += 1
+        self._purge_legacy_runtime()
         return count

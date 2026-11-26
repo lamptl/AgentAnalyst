@@ -3,9 +3,9 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -51,11 +51,16 @@ class Settings(BaseSettings):
         default=Path("./outputs"),
         description="Default directory for exported data and reports.",
     )
+    api_token: Optional[SecretStr] = None
+    api_tokens: Dict[str, SecretStr] = Field(default_factory=dict)
+    allowed_hosts: List[str] = Field(default_factory=lambda: ["localhost", "127.0.0.1", "::1"])
+    allowed_networks: List[str] = Field(default_factory=list)
+    allowed_proxies: List[str] = Field(default_factory=list)
 
     def ensure_dirs(self) -> None:
         self.data_dir = self.data_dir.expanduser()
-        self.data_dir.mkdir(parents=True, exist_ok=True)
-        (self.data_dir / "profiles").mkdir(parents=True, exist_ok=True)
+        self.data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        (self.data_dir / "profiles").mkdir(parents=True, exist_ok=True, mode=0o700)
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
     @staticmethod

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+import hashlib
+import json
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -12,6 +15,7 @@ from scraper_agent.config.models import (
     TelemetryMetrics,
 )
 from scraper_agent.config.settings import Settings, get_settings
+from scraper_agent.auth.redactor import SecretRedactor
 from scraper_agent.reporter.exporters import (
     export_csv,
     export_html_report,
@@ -46,7 +50,20 @@ class ReportBuilder:
         prompt_tokens: int = 0,
         completion_tokens: int = 0,
         total_cost_usd: float = 0.0,
+        redactor: Optional[SecretRedactor] = None,
+        duplicates_dropped: Optional[int] = None,
+        items_limit_dropped: int = 0,
     ) -> CrawlReport:
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", job_id):
+            raise ValueError("Invalid job_id.")
+        redactor = redactor or SecretRedactor()
+        items = redactor.redact_data(items)
+        pages = [PageCrawlRecord.model_validate(redactor.redact_data(page.model_dump(mode="json"))) for page in pages]
+        for item in items:
+            if isinstance(item.get("_meta"), dict):
+                excluded = {"_meta", "page_index"} if item["_meta"].get("extraction_method") == "markdown_only" else {"_meta"}
+                payload = {k: v for k, v in item.items() if k not in excluded}
+                item["_meta"]["content_hash"] = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()[:16]
         total_duration = (completed_at - started_at).total_seconds()
         pages_req = len(pages)
         pages_ok = sum(1 for p in pages if p.success)
@@ -54,7 +71,7 @@ class ReportBuilder:
         avg_dur = (sum(p.duration_s for p in pages) / pages_req) if pages_req else 0.0
         raw_count = raw_items_extracted if raw_items_extracted is not None else sum(p.items_count for p in pages)
         unique_count = len(items)
-        dups_dropped = max(0, raw_count - unique_count)
+        dups_dropped = duplicates_dropped if duplicates_dropped is not None else max(0, raw_count - unique_count - items_limit_dropped)
 
         telemetry = TelemetryMetrics(
             total_duration_s=total_duration,
@@ -65,7 +82,8 @@ class ReportBuilder:
             raw_items_extracted=raw_count,
             unique_items_extracted=unique_count,
             duplicates_dropped=dups_dropped,
-            cache_hits=sum(1 for p in pages if p.extraction_method == "cache"),
+            items_limit_dropped=items_limit_dropped,
+            cache_hits=sum(1 for p in pages if p.cache_hit),
             deterministic_hits=sum(1 for p in pages if p.extraction_method == "deterministic"),
             llm_calls=sum(1 for p in pages if p.extraction_method in ("llm", "llm_vision")),
             prompt_tokens=prompt_tokens,
@@ -94,16 +112,16 @@ class ReportBuilder:
             llm_model=llm_model,
             started_at=started_at,
             completed_at=completed_at,
-            seed_urls=[str(u) for u in request.urls],
-            extraction_prompt=request.extraction.prompt,
-            resolved_schema=resolved_schema,
-            learned_css_selectors=learned_css_selectors,
+            seed_urls=[redactor.redact(str(u)) for u in request.urls],
+            extraction_prompt=redactor.redact(request.extraction.prompt),
+            resolved_schema=redactor.redact_data(resolved_schema),
+            learned_css_selectors=redactor.redact_data(learned_css_selectors),
             items=items,
             pages=pages,
             telemetry=telemetry,
-            auth_events=auth_events or [],
-            warnings=warnings or [],
-            errors=errors or [],
+            auth_events=redactor.redact_data(auth_events or []),
+            warnings=list(dict.fromkeys(redactor.redact_data(warnings or []))),
+            errors=redactor.redact_data(errors or []),
             output_dir=str(job_dir),
             exported_files=exported,
         )

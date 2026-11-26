@@ -235,6 +235,12 @@
             </svg>
           </summary>
           <div class="p-3 pt-2 space-y-3 border-t border-[#222a38]">
+            <div>
+              <label for="authOrigins" class="block text-xs font-medium text-slate-300 mb-1">Trusted sign-in origins (optional)</label>
+              <input id="authOrigins" type="text" placeholder="https://accounts.example.com"
+                class="input-field w-full rounded-lg px-3 py-1.5 text-xs" aria-describedby="authOriginsHelp" />
+              <p id="authOriginsHelp" class="text-xs text-slate-400 mt-1">For SSO redirects, list only origins you trust. Separate multiple origins with commas.</p>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <!-- Custom Accessible Listbox: Pagination Mode -->
               <div class="relative" data-listbox="paginationMode">
@@ -633,6 +639,7 @@
         auth: {
           mode: document.getElementById('authMode').value,
           profile_name: profileVal || null,
+          allowed_origins: document.getElementById('authOrigins').value.split(',').map(s => s.trim()).filter(Boolean),
         },
         pagination: {
           mode: pagMode,
@@ -663,6 +670,11 @@
         body: JSON.stringify(payload),
       });
       const data = await res.json();
+      if (!res.ok) {
+        setJobStatus('FAILED', 'error');
+        appendLog(typeof data.detail === 'string' ? data.detail : 'Invalid crawl request.', 'text-rose-400');
+        return;
+      }
       currentJobId = data.job_id;
       setJobStatus('RUNNING', 'running');
       document.getElementById('telemetryStrip').classList.remove('hidden');
@@ -680,6 +692,11 @@
               ? 'text-emerald-400'
               : 'text-slate-300';
           appendLog(`[${ev.event_type}] ${ev.message}`, color);
+        } else if (msg.type === 'failed') {
+          setJobStatus('FAILED', 'error');
+          appendLog(msg.error || 'Job failed.', 'text-rose-400');
+          document.getElementById('submitBtn').disabled = false;
+          document.getElementById('authPanel').classList.add('hidden');
         } else if (msg.type === 'auth_challenge') {
           setJobStatus('PAUSED_AUTH', 'auth');
           document.getElementById('authReason').textContent = `${msg.challenge.challenge_type}: ${msg.challenge.reason} (${msg.challenge.url})`;

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -19,6 +20,7 @@ from scraper_agent.auth.redactor import SecretRedactor
 from scraper_agent.auth.vault import SessionVault
 from scraper_agent.browser.ax_tree import extract_same_domain_links
 from scraper_agent.browser.manager import BrowserManager
+from scraper_agent.browser.policy import NavigationPolicy, origin
 from scraper_agent.config.models import (
     AuthMode,
     CrawlJobRequest,
@@ -38,6 +40,7 @@ from scraper_agent.extractor.deterministic import DeterministicExtractor
 from scraper_agent.extractor.judge import DataQualityJudge
 from scraper_agent.extractor.llm_extractor import LLMExtractor
 from scraper_agent.extractor.markdown import html_to_clean_markdown
+from scraper_agent.extractor.validation import validate_records
 from scraper_agent.reporter.builder import ReportBuilder
 
 EventCallback = Callable[[JobEvent], Awaitable[None]]
@@ -71,7 +74,7 @@ class CrawlOrchestrator:
             val = v.strip()
             key_lower = k.lower()
             is_url_field = any(h in key_lower for h in cls._URL_FIELD_HINTS)
-            if is_url_field and (val.startswith("/") or val.startswith("./") or val.startswith("../")) and not val.startswith("//"):
+            if is_url_field and (val.startswith("/") or val.startswith("./") or val.startswith("../")) :
                 item[k] = urljoin(base_url, val)
         return item
 
@@ -98,15 +101,27 @@ class CrawlOrchestrator:
         self._cache = CrawlCache(self._settings)
         self._llm = llm_extractor
         self._reporter = ReportBuilder(self._settings)
+        self._run_lock = asyncio.Lock()
 
     async def _emit(self, event_type: str, message: str, **data: Any) -> None:
         if self._event_callback:
             await self._event_callback(
-                JobEvent(event_type=event_type, message=self._redactor.redact(message), data=data)
+                JobEvent(event_type=event_type, message=self._redactor.redact(message), data=self._redactor.redact_data(data))
             )
 
     async def run(self, request: CrawlJobRequest, job_id: Optional[str] = None) -> CrawlReport:
+        async with self._run_lock:
+            return await self._run(request, job_id)
+
+    async def _run(self, request: CrawlJobRequest, job_id: Optional[str] = None) -> CrawlReport:
+        if request.params.proxy and request.params.proxy not in self._settings.allowed_proxies:
+            raise ValueError("Proxy must be explicitly approved in SCRAPER_ALLOWED_PROXIES.")
         job_id = job_id or f"job_{uuid.uuid4().hex[:10]}"
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", job_id):
+            raise ValueError("job_id must contain only letters, digits, underscores or hyphens.")
+        # An orchestrator is reusable; credentials and account state are always per run.
+        self._redactor = SecretRedactor()
+        self._auth_handler = AuthHandler(self._vault, self._redactor, self._auth_handler._auth_callback)
         started_at = datetime.now(timezone.utc)
         job_dir = self._settings.output_dir / job_id
         screenshots_dir = job_dir / "screenshots"
@@ -118,7 +133,13 @@ class CrawlOrchestrator:
         if request.auth.totp_secret:
             self._redactor.add_secret(request.auth.totp_secret)
 
-        llm = self._llm or LLMExtractor(model=request.extraction.llm_model, settings=self._settings)
+        for name, value in request.auth.extra_headers.items():
+            if name.lower() in {"authorization", "proxy-authorization", "cookie", "x-api-key"} or any(hint in name.lower() for hint in ("token", "secret", "api-key")):
+                self._redactor.add_secret(value)
+        for key in (self._settings.gemini_api_key, self._settings.openai_api_key, self._settings.anthropic_api_key):
+            if key:
+                self._redactor.add_secret(key)
+        llm = self._llm or LLMExtractor(model=request.extraction.llm_model, settings=self._settings, redactor=self._redactor)
         rate_limiter = DomainRateLimiter(base_delay_s=request.params.delay_between_pages_s)
 
         items: List[Dict[str, Any]] = []
@@ -134,13 +155,15 @@ class CrawlOrchestrator:
         total_cost_usd = 0.0
         status = JobStatus.COMPLETED
 
-        profile_slug = SessionVault.normalize_profile_name(request.auth.profile_name or "default")
-        user_data_dir = (
-            (self._settings.data_dir / "browser_profiles" / profile_slug)
-            if request.auth.mode != AuthMode.NONE
-            else None
-        )
-        browser_mgr = BrowserManager(request.params, user_data_dir=user_data_dir)
+        policy = NavigationPolicy([str(url) for url in request.urls],
+                                  [str(url) for url in request.auth.allowed_origins], self._settings.allowed_networks)
+        self._auth_handler.allowed_auth_origins = {origin(str(url)) for url in request.auth.allowed_origins}
+        browser_mgr = BrowserManager(request.params, policy=policy)
+        public_cache = request.auth.mode == AuthMode.NONE and not request.auth.extra_headers
+        cache_profile = "public"
+        cache_enabled = request.params.use_cache and public_cache
+        duplicate_count = 0
+        limited_count = 0
 
         effective_mode = request.extraction.mode
         if (
@@ -159,7 +182,7 @@ class CrawlOrchestrator:
         )
 
         async def _execute() -> None:
-            nonlocal resolved_schema, last_learned_spec, raw_items_extracted, total_prompt_tokens, total_completion_tokens, total_cost_usd, status
+            nonlocal resolved_schema, last_learned_spec, raw_items_extracted, total_prompt_tokens, total_completion_tokens, total_cost_usd, status, duplicate_count, limited_count
 
             await self._emit("started", f"Starting crawl job {job_id} (mode={effective_mode.value})", job_id=job_id)
 
@@ -171,20 +194,13 @@ class CrawlOrchestrator:
                 except Exception as exc:
                     warnings.append(f"Schema inference fallback: {self._redactor.redact(str(exc))}")
 
-            # Load saved profile(s) including SSO domains if applicable
+            # A named account snapshot is authoritative; never merge global domain/SSO profiles.
             first_domain = request.auth.profile_name or urlparse(str(request.urls[0])).netloc
             storage_state = None
             if request.auth.mode in (AuthMode.AUTO, AuthMode.PROFILE):
-                candidate_profiles = [first_domain]
-                for u in request.urls:
-                    d = urlparse(str(u)).netloc
-                    if d and d not in candidate_profiles:
-                        candidate_profiles.append(d)
-                for sso_domain in ("accounts.google.com", "www.google.com"):
-                    if sso_domain not in candidate_profiles:
-                        candidate_profiles.append(sso_domain)
-                storage_state = self._vault.load_merged_storage_state(candidate_profiles)
+                storage_state = self._vault.load_storage_state(first_domain)
                 if storage_state:
+                    self._redactor.add_storage_state(storage_state)
                     auth_events.append(f"Loaded saved session profile for '{first_domain}'")
                     await self._emit("auth_profile_loaded", f"Loaded saved profile for {first_domain}")
 
@@ -201,15 +217,6 @@ class CrawlOrchestrator:
             for seed_url_obj in request.urls:
                 seed_url = str(seed_url_obj)
                 seed_domain = urlparse(seed_url).netloc
-                if (
-                    request.auth.mode in (AuthMode.AUTO, AuthMode.PROFILE)
-                    and not request.auth.profile_name
-                    and seed_domain != first_domain
-                ):
-                    seed_state = self._vault.load_storage_state(seed_domain)
-                    if seed_state and seed_state.get("cookies"):
-                        await browser_mgr.context.add_cookies(seed_state["cookies"])
-                        auth_events.append(f"Preloaded saved cookies for '{seed_domain}'")
                 # Reset learned CSS selector spec per seed URL so different sites/layouts don't collide
                 learned_spec: Optional[Dict[str, Any]] = None
                 explicit_urls = pagination.build_explicit_urls(seed_url)
@@ -242,15 +249,15 @@ class CrawlOrchestrator:
                     page_warnings: List[str] = []
 
                     try:
-                        cache_profile = request.auth.profile_name
+                        await policy.validate(target_url)
                         cached = (
                             self._cache.get_page(target_url, profile_name=cache_profile)
-                            if request.params.use_cache
+                            if cache_enabled
                             else None
                         )
                         if cached and AuthDetector.is_login_html(cached.get("html", ""), target_url):
                             # Never use a cached login wall; purge it and fetch live
-                            self._cache.delete_page(target_url)
+                            self._cache.delete_page(target_url, profile_name=cache_profile)
                             cached = None
 
                         if cached:
@@ -258,18 +265,21 @@ class CrawlOrchestrator:
                             markdown = cached["markdown"]
                             status_code = cached.get("status_code")
                             extraction_method = "cache"
-                            final_url = target_url
+                            final_url = cached["final_url"]
+                            await policy.validate(final_url)
                         else:
                             await rate_limiter.wait(target_url)
                             is_virtual_anchor = "#" in target_url and target_url.split("#", 1)[0] == page.url.split("#", 1)[0]
                             if not is_virtual_anchor:
-                                resp = await page.goto(
-                                    target_url,
+                                resp = await browser_mgr.goto(
+                                    page, target_url,
                                     wait_until=request.params.wait_until,
                                     timeout=request.params.page_timeout_ms,
                                 )
                                 status_code = resp.status if resp else None
                                 rate_limiter.record_status(target_url, status_code)
+                                if status_code and status_code >= 400 and status_code not in (401, 403):
+                                    raise RuntimeError(f"HTTP {status_code} response is not a successful crawl.")
                                 # Allow SPAs (e.g. Firebase Console) to trigger client-side auth redirects or render data
                                 try:
                                     await page.wait_for_load_state("networkidle", timeout=4000)
@@ -288,7 +298,7 @@ class CrawlOrchestrator:
                                 auth_shot = None
                                 if request.params.capture_screenshots:
                                     auth_shot = str(screenshots_dir / f"auth_p{page_counter}.png")
-                                    await page.screenshot(path=auth_shot)
+                                    await browser_mgr.screenshot(page, auth_shot, self._redactor)
 
                                 await self._emit(
                                     "auth_required",
@@ -327,16 +337,21 @@ class CrawlOrchestrator:
 
                             if request.params.capture_screenshots:
                                 screenshot_path = str(screenshots_dir / f"page_{page_counter}.png")
-                                await page.screenshot(path=screenshot_path, full_page=False)
+                                await browser_mgr.screenshot(page, screenshot_path, self._redactor)
 
                             final_url = page.url or target_url
-                            html = await page.content()
+                            await policy.validate(final_url)
+                            status_code = getattr(browser_mgr, "last_status", None) or status_code
+                            if status_code and status_code >= 400:
+                                raise RuntimeError(f"HTTP {status_code} response is not a successful crawl.")
+                            self._redactor.add_storage_state(await browser_mgr.context.storage_state())
+                            html = self._redactor.redact(await page.content()).replace("<REDACTED>", "[REDACTED]")
                             markdown = html_to_clean_markdown(html)
 
                         page_title = self._extract_html_title(html)
 
                         # Extraction routing: MARKDOWN_ONLY -> CSS/Deterministic -> LLM
-                        learned_spec: Optional[Dict[str, Any]] = request.extraction.css_selectors
+                        learned_spec = request.extraction.css_selectors or learned_spec
                         if effective_mode == ExtractionMode.MARKDOWN_ONLY:
                             page_items = [
                                 {
@@ -347,16 +362,17 @@ class CrawlOrchestrator:
                                 }
                             ]
                             extraction_method = "markdown_only"
-                        elif learned_spec or request.extraction.use_deterministic_cache:
-                            if learned_spec is None:
+                        elif effective_mode != ExtractionMode.LLM and (learned_spec or request.extraction.use_deterministic_cache):
+                            if learned_spec is None and public_cache:
                                 learned_spec = self._cache.get_selector_spec(target_url, request.extraction.prompt)
                             if learned_spec:
                                 last_learned_spec = learned_spec
                                 det_items = DeterministicExtractor.extract(html, learned_spec)
+                                det_items, schema_issues = validate_records(det_items, resolved_schema)
+                                page_warnings.extend(schema_issues)
                                 if det_items:
                                     page_items = det_items
-                                    if extraction_method != "cache":
-                                        extraction_method = "deterministic"
+                                    extraction_method = "deterministic"
 
                         if (
                             effective_mode in (ExtractionMode.AUTO, ExtractionMode.LLM)
@@ -364,15 +380,15 @@ class CrawlOrchestrator:
                         ):
                             await self._emit("extracting", f"Extracting data with LLM from {target_url}")
                             llm_res = await llm.extract(
-                                markdown=markdown,
-                                prompt=request.extraction.prompt,
-                                url=final_url,
+                                markdown=self._redactor.redact(markdown),
+                                prompt=self._redactor.redact(request.extraction.prompt),
+                                url=self._redactor.redact(final_url),
                                 schema=resolved_schema,
                                 max_chunk_chars=request.extraction.max_chunk_chars,
                             )
                             page_items = llm_res.items
-                            if extraction_method != "cache":
-                                extraction_method = "llm"
+                            page_warnings.extend(getattr(llm_res, "warnings", []))
+                            extraction_method = "llm"
                             page_tokens = llm_res.prompt_tokens + llm_res.completion_tokens
                             page_cost = llm_res.cost_usd
                             total_prompt_tokens += llm_res.prompt_tokens
@@ -385,14 +401,15 @@ class CrawlOrchestrator:
                                     shot_bytes = (
                                         Path(screenshot_path).read_bytes()
                                         if screenshot_path and Path(screenshot_path).exists()
-                                        else await page.screenshot(full_page=False)
+                                        else await browser_mgr.screenshot(page, None, self._redactor)
                                     )
                                     vis_res = await llm.extract_from_screenshot(
                                         screenshot_bytes=shot_bytes,
-                                        prompt=request.extraction.prompt,
-                                        url=final_url,
+                                        prompt=self._redactor.redact(request.extraction.prompt),
+                                        url=self._redactor.redact(final_url),
                                         schema=resolved_schema,
                                     )
+                                    page_warnings.extend(getattr(vis_res, "warnings", []))
                                     if vis_res.items:
                                         page_items = vis_res.items
                                         extraction_method = "llm_vision"
@@ -402,18 +419,19 @@ class CrawlOrchestrator:
                                     total_prompt_tokens += vis_res.prompt_tokens
                                     total_completion_tokens += vis_res.completion_tokens
                                     total_cost_usd += vis_res.cost_usd
-                                except Exception:
-                                    pass
+                                except Exception as exc:
+                                    page_warnings.append(f"Vision fallback failed ({type(exc).__name__}).")
 
                             # Learn selector spec on first successful LLM extraction if multi-page
                             if (
-                                request.extraction.use_deterministic_cache
+                                effective_mode == ExtractionMode.AUTO
+                                and request.extraction.use_deterministic_cache
                                 and learned_spec is None
                                 and len(page_items) >= 2
                                 and request.params.max_pages > 1
                             ):
                                 spec = await llm.generate_css_selector_spec(
-                                    html, request.extraction.prompt, page_items
+                                    self._redactor.redact(html), self._redactor.redact(request.extraction.prompt), self._redactor.redact_data(page_items)
                                 )
                                 if spec:
                                     # Verify selector works on current HTML before caching
@@ -421,16 +439,23 @@ class CrawlOrchestrator:
                                     if verify:
                                         learned_spec = spec
                                         last_learned_spec = spec
-                                        self._cache.set_selector_spec(target_url, request.extraction.prompt, spec)
+                                        if public_cache:
+                                            self._cache.set_selector_spec(target_url, request.extraction.prompt, spec)
 
-                        # Only cache the page when extraction actually succeeded with items (never cache empty/login pages)
-                        if request.params.use_cache and not cached and page_items and not AuthDetector.is_login_html(html, page.url):
-                            self._cache.set_page(target_url, html, markdown, status_code, profile_name=cache_profile)
+                        page_items, schema_issues = validate_records(page_items, resolved_schema)
+                        page_warnings.extend(schema_issues)
+                        if effective_mode == ExtractionMode.MARKDOWN_ONLY and not markdown.strip():
+                            page_items = []
+                        if not page_items and not request.extraction.allow_empty:
+                            raise ValueError("No usable records extracted; check selectors, schema or source content.")
+                        if page_warnings:
+                            status = JobStatus.PARTIAL
+                        if cache_enabled and not cached and page_items and not AuthDetector.is_login_html(html, final_url):
+                            self._cache.set_page(target_url, self._redactor.redact(html), self._redactor.redact(markdown),
+                                                 status_code, profile_name=cache_profile, final_url=final_url)
                         elif cached and not page_items:
-                            # Purge stale 0-item cache entry so next run fetches live
                             self._cache.delete_page(target_url, profile_name=cache_profile)
-
-                        page_warnings = DataQualityJudge.evaluate_page(html, page_items, target_url)
+                        page_warnings.extend(DataQualityJudge.evaluate_page(html, page_items, target_url))
                         warnings.extend(page_warnings)
 
                         raw_items_extracted += len(page_items)
@@ -441,15 +466,18 @@ class CrawlOrchestrator:
                         # Normalize relative URLs, deduplicate across pages, and attach mandatory _meta provenance
                         unique_new_items: List[Dict[str, Any]] = []
                         for raw_item in page_items:
-                            item_copy = self._normalize_item_urls(dict(raw_item), final_url)
+                            item_copy = self._normalize_item_urls(self._redactor.redact_data(dict(raw_item)), final_url)
                             content_hash = self._compute_item_hash(item_copy, is_markdown_only=is_md_mode)
                             if content_hash not in seen_item_keys:
                                 seen_item_keys.add(content_hash)
                                 unique_new_items.append((item_copy, content_hash))  # type: ignore[arg-type]
+                            else:
+                                duplicate_count += 1
 
                         if request.params.max_items:
                             remaining = max(0, request.params.max_items - len(items))
                             accepted_pairs = unique_new_items[:remaining]
+                            limited_count += len(unique_new_items) - len(accepted_pairs)
                         else:
                             accepted_pairs = unique_new_items
 
@@ -485,6 +513,7 @@ class CrawlOrchestrator:
                                 cost_usd=page_cost,
                                 screenshot_path=screenshot_path,
                                 warnings=page_warnings,
+                                cache_hit=bool(cached),
                             )
                         )
                         await self._emit(
@@ -503,8 +532,8 @@ class CrawlOrchestrator:
                                     and request.pagination.mode != PaginationMode.NONE
                                     and page.url.split("#", 1)[0] != target_url.split("#", 1)[0]
                                 ):
-                                    await page.goto(
-                                        target_url.split("#", 1)[0],
+                                    await browser_mgr.goto(
+                                        page, target_url.split("#", 1)[0],
                                         wait_until=request.params.wait_until,
                                         timeout=request.params.page_timeout_ms,
                                     )
@@ -518,7 +547,8 @@ class CrawlOrchestrator:
 
                     except Exception as exc:
                         err_msg = self._redactor.redact(str(exc))
-                        errors.append(f"Page {page_counter} ({target_url}): {err_msg}")
+                        errors.append(self._redactor.redact(f"Page {page_counter} ({target_url}): {err_msg}"))
+                        warnings.extend(page_warnings)
                         pages_records.append(
                             PageCrawlRecord(
                                 page_index=page_counter,
@@ -528,6 +558,7 @@ class CrawlOrchestrator:
                                 duration_s=time.monotonic() - t0,
                                 screenshot_path=screenshot_path,
                                 error=err_msg,
+                                warnings=page_warnings,
                             )
                         )
                         await self._emit("page_error", f"Error on {target_url}: {err_msg}", url=target_url)
@@ -548,6 +579,10 @@ class CrawlOrchestrator:
             await self._emit("failed", f"Job failed: {self._redactor.redact(str(exc))}")
         finally:
             await browser_mgr.close()
+        if policy.violations:
+            warnings.extend(policy.violations)
+            if status == JobStatus.COMPLETED:
+                status = JobStatus.PARTIAL if items else JobStatus.FAILED
 
         completed_at = datetime.now(timezone.utc)
         report = self._reporter.build_and_export(
@@ -569,6 +604,9 @@ class CrawlOrchestrator:
             prompt_tokens=total_prompt_tokens,
             completion_tokens=total_completion_tokens,
             total_cost_usd=total_cost_usd,
+            redactor=self._redactor,
+            duplicates_dropped=duplicate_count,
+            items_limit_dropped=limited_count,
         )
         await self._emit("completed", f"Job {job_id} finished with status={status.value}", report_dir=report.output_dir)
         return report

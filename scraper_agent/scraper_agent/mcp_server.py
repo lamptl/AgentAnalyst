@@ -77,6 +77,8 @@ def _tool_definitions() -> list[Dict[str, Any]]:
                         "description": "Optional profile name to isolate sessions for multi-user runs.",
                     },
                     "headless": {"type": "boolean", "default": True},
+                    "auth_allowed_origins": {"type": "array", "items": {"type": "string"}, "default": [], "description": "Explicit additional trusted origins for SSO/navigation."},
+                    "allow_empty": {"type": "boolean", "default": False},
                 },
                 "required": ["urls"],
             },
@@ -138,6 +140,8 @@ async def handle_mcp_request(request: Dict[str, Any]) -> Dict[str, Any] | None:
                     auth_mode=args.get("auth_mode", "auto"),
                     profile_name=args.get("profile_name"),
                     headless=args.get("headless", True),
+                    auth_allowed_origins=args.get("auth_allowed_origins") or [],
+                    allow_empty=args.get("allow_empty", False),
                 )
                 result = {
                     "content": [

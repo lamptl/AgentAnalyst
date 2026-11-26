@@ -14,7 +14,7 @@ from scraper_agent.config.models import (
 
 
 def test_pagination_validation():
-    cfg = PaginationConfig(mode=PaginationMode.URL_PATTERN, start_page=2, end_page=5)
+    cfg = PaginationConfig(mode=PaginationMode.URL_PATTERN, start_page=2, end_page=5, url_pattern="https://example.com/?page={page}")
     assert cfg.start_page == 2
     assert cfg.end_page == 5
 

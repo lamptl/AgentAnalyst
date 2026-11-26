@@ -45,6 +45,7 @@ Ideal for custom AI chatbots that need **Human-in-the-Loop (HITL) Auth** inside 
    ```bash
    scraper-agent serve --port 8000
    ```
-2. **Create a job:** `POST http://127.0.0.1:8000/api/jobs` (see schema at `GET /api/tools/schema` or `http://127.0.0.1:8000/docs`).
+2. **Authenticate:** Open `/` locally and retain the session cookie, or configure a token and send `Authorization: Bearer <token>`. WebSockets and downloads use the same principal. Separate named tokens have separate profiles and job access. Private crawl destinations require server-side network approval; see the package README.
+3. **Create a job:** `POST http://127.0.0.1:8000/api/jobs` (see schema at `GET /api/tools/schema` or `http://127.0.0.1:8000/docs`).
 3. **Stream live progress:** Connect to `ws://127.0.0.1:8000/ws/jobs/{job_id}`.
 4. **Handle mid-crawl auth:** When an `auth_challenge` event arrives, prompt the user in chat and submit `POST /api/jobs/{job_id}/auth/resume`.

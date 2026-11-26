@@ -41,10 +41,6 @@ class AuthHandler:
         auth_config: AuthConfig,
     ) -> None:
         self._vault.save_storage_state(domain, state)
-        if initial_url and not auth_config.profile_name:
-            init_domain = urlparse(initial_url).netloc
-            if init_domain and init_domain != domain:
-                self._vault.save_storage_state(init_domain, state)
 
     async def _finalize_and_save(
         self,
@@ -80,6 +76,7 @@ class AuthHandler:
 
         if save_session:
             state = await context.storage_state()
+            self._redactor.add_storage_state(state)
             self._save_state_for_domains(state, domain, initial_url, auth_config)
         return True
 
@@ -98,7 +95,7 @@ class AuthHandler:
         if auth_config.mode == AuthMode.NONE:
             return False, page
 
-        domain = self.domain_for(page.url, auth_config)
+        domain = self.domain_for(initial_url or page.url, auth_config)
         init_domain = urlparse(initial_url).netloc if initial_url else domain
 
         # 1. If credentials were already provided upfront and it's a login form, try filling first
@@ -131,9 +128,9 @@ class AuthHandler:
 
         has_profile = self._vault.has_profile(init_domain) or self._vault.has_profile(domain)
         challenge = AuthChallenge(
-            url=page.url,
+            url=self._redactor.redact(page.url),
             domain=domain,
-            reason=detection.reason,
+            reason=self._redactor.redact(detection.reason),
             challenge_type=detection.challenge_type,
             has_saved_profile=has_profile,
             screenshot_path=screenshot_path,
@@ -142,7 +139,7 @@ class AuthHandler:
         resolution = await self._auth_callback(challenge)
 
         if resolution.action == "use_profile":
-            state = self._vault.load_merged_storage_state([init_domain, domain, "accounts.google.com"])
+            state = self._vault.load_storage_state(domain)
             if state:
                 if state.get("cookies"):
                     await context.add_cookies(state["cookies"])
@@ -170,7 +167,7 @@ class AuthHandler:
             self._vault.delete_profile(domain)
             self._vault.delete_profile(init_domain)
             challenge = AuthChallenge(
-                url=page.url,
+                url=self._redactor.redact(page.url),
                 domain=domain,
                 reason=f"Saved profile expired or not logged in on this page ({detection.reason})",
                 challenge_type=detection.challenge_type,
@@ -199,7 +196,7 @@ class AuthHandler:
                     return True, page
             # If automated credentials failed (e.g. Google 2FA phone prompt or bot check), offer interactive fallback
             challenge = AuthChallenge(
-                url=page.url,
+                url=self._redactor.redact(page.url),
                 domain=domain,
                 reason="Automated password login incomplete (2FA / Google Prompt or bot check detected). Choose 'interactive' to sign in via the browser window.",
                 challenge_type=detection.challenge_type,
@@ -216,9 +213,9 @@ class AuthHandler:
                 context = page.context
                 is_headful = True
             challenge = AuthChallenge(
-                url=page.url,
+                url=self._redactor.redact(page.url),
                 domain=domain,
-                reason=detection.reason,
+                reason=self._redactor.redact(detection.reason),
                 challenge_type=detection.challenge_type,
                 has_saved_profile=False,
                 screenshot_path=screenshot_path,
@@ -229,13 +226,13 @@ class AuthHandler:
         if resolution.action == "abort":
             return False, page
         if resolution.action == "skip":
-            return True, page
+            return False, page
 
         if resolution.action == "interactive_done":
-            await self._finalize_and_save(
+            verified = await self._finalize_and_save(
                 page, context, domain, initial_url, auth_config, resolution.save_session
             )
-            return True, page
+            return verified, page
 
         return False, page
 
@@ -248,6 +245,10 @@ class AuthHandler:
         initial_url: Optional[str] = None,
     ) -> bool:
         try:
+            from scraper_agent.browser.policy import origin
+            approved = {origin(initial_url or page.url), *getattr(self, "allowed_auth_origins", set())}
+            if origin(page.url) not in approved:
+                return False
             user_selectors = [
                 'input[type="email"]:visible',
                 'input[name*="user" i]:visible',
@@ -284,6 +285,8 @@ class AuthHandler:
                 pass_loc = page.locator('input[type="password"]:visible').first
 
             if await pass_loc.count() == 0:
+                return False
+            if origin(page.url) not in approved:
                 return False
             await pass_loc.fill(password)
 

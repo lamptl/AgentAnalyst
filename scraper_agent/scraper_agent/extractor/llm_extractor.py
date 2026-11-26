@@ -12,7 +12,9 @@ from typing import Any, Dict, List, Optional
 import litellm
 
 from scraper_agent.config.settings import Settings, get_settings
+from scraper_agent.auth.redactor import SecretRedactor
 from scraper_agent.extractor.markdown import clean_html
+from scraper_agent.extractor.validation import validate_records
 
 # Disable LiteLLM default feedback/help banner
 litellm.suppress_debug_info = True
@@ -26,6 +28,7 @@ class LLMExtractionResult:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     cost_usd: float = 0.0
+    warnings: List[str] = field(default_factory=list)
 
 
 def _extract_json_block(text: str) -> Any:
@@ -71,7 +74,8 @@ def summarize_llm_error(exc: Exception, model: str) -> str:
 class LLMExtractor:
     """Extracts structured JSON records from Markdown/HTML using LiteLLM (Gemini-first)."""
 
-    def __init__(self, model: Optional[str] = None, settings: Optional[Settings] = None) -> None:
+    def __init__(self, model: Optional[str] = None, settings: Optional[Settings] = None, redactor: Optional[SecretRedactor] = None) -> None:
+        self._redactor = redactor or SecretRedactor()
         self._settings = settings or get_settings()
         self._model = model or self._settings.resolve_default_model() or "gemini/gemini-2.5-flash"
         env_map = {
@@ -84,9 +88,9 @@ class LLMExtractor:
             if env_val and not os.environ.get(env_key):
                 os.environ[env_key] = env_val
 
-    @staticmethod
-    async def _acompletion_with_retry(timeout_s: float = 30.0, **kwargs: Any) -> Any:
+    async def _acompletion_with_retry(self, timeout_s: float = 30.0, **kwargs: Any) -> Any:
         """Call litellm.acompletion with strict per-call timeout and fast backoff on 429/503."""
+        kwargs["messages"] = self._redactor.redact_data(kwargs.get("messages", []))
         delays = (1.5, 3.0)
         kwargs.setdefault("timeout", timeout_s)
         kwargs.setdefault("num_retries", 0)
@@ -98,7 +102,7 @@ class LLMExtractor:
             except Exception as exc:
                 last_exc = exc
                 msg = str(exc).lower()
-                reason = summarize_llm_error(exc, model)
+                reason = self._redactor.redact(summarize_llm_error(exc, model))
                 is_transient = any(
                     tok in msg
                     for tok in ("503", "429", "unavailable", "rate limit", "high demand", "overloaded", "timeout")
@@ -139,7 +143,7 @@ class LLMExtractor:
                                 litellm.acompletion(**alt_kwargs), timeout=timeout_s + 5.0
                             )
                         except Exception as alt_exc:
-                            reason = summarize_llm_error(alt_exc, alt)
+                            reason = self._redactor.redact(summarize_llm_error(alt_exc, alt))
                             continue
                 sys.stderr.write(f"  [LLM Error] {reason}\n")
                 sys.stderr.flush()
@@ -210,6 +214,7 @@ class LLMExtractor:
         total_prompt_tokens = 0
         total_completion_tokens = 0
         total_cost = 0.0
+        warnings: List[str] = []
 
         schema_instruction = (
             f"Target JSON Schema:\n{json.dumps(schema, ensure_ascii=False)}"
@@ -258,13 +263,16 @@ class LLMExtractor:
                     )
                 elif isinstance(parsed, list):
                     total_items.extend([item for item in parsed if isinstance(item, dict)])
-                elif isinstance(parsed, dict) and parsed:
-                    total_items.append(parsed)
-            except Exception:
+                else:
+                    warnings.append(f"Chunk {idx + 1} rejected: expected an items array.")
+            except (ValueError, TypeError):
+                warnings.append(f"Chunk {idx + 1} rejected: malformed JSON.")
                 continue
 
+        accepted, issues = validate_records(deduplicate_items(total_items), schema)
         return LLMExtractionResult(
-            items=deduplicate_items(total_items),
+            items=accepted,
+            warnings=warnings + issues,
             schema=schema,
             prompt_tokens=total_prompt_tokens,
             completion_tokens=total_completion_tokens,
@@ -328,15 +336,17 @@ class LLMExtractor:
                 items = [item for item in parsed["items"] if isinstance(item, dict)]
             elif isinstance(parsed, list):
                 items = [item for item in parsed if isinstance(item, dict)]
+            accepted, issues = validate_records(deduplicate_items(items), schema)
             return LLMExtractionResult(
-                items=deduplicate_items(items),
+                items=accepted,
+                warnings=issues,
                 schema=schema,
                 prompt_tokens=p_tok,
                 completion_tokens=c_tok,
                 cost_usd=cost,
             )
-        except Exception:
-            return LLMExtractionResult(items=[], schema=schema)
+        except Exception as exc:
+            return LLMExtractionResult(items=[], schema=schema, warnings=[f"Vision extraction failed ({type(exc).__name__})."])
 
     async def generate_css_selector_spec(
         self,

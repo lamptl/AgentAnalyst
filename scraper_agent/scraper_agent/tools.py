@@ -45,11 +45,13 @@ async def scrape_web_tool(
     auth_mode: str = "auto",
     profile_name: Optional[str] = None,
     headless: bool = True,
+    auth_allowed_origins: Optional[List[str]] = None,
+    allow_empty: bool = False,
 ) -> Dict[str, Any]:
     """Tool-callable entrypoint returning JSON-serializable report dict for external AI agents."""
     req = CrawlJobRequest(
         urls=urls,  # type: ignore[arg-type]
-        auth=AuthConfig(mode=AuthMode(auth_mode), profile_name=profile_name),
+        auth=AuthConfig(mode=AuthMode(auth_mode), profile_name=profile_name, allowed_origins=auth_allowed_origins or []),
         pagination=PaginationConfig(
             mode=PaginationMode(pagination_mode),
             url_pattern=url_pattern,
@@ -64,6 +66,7 @@ async def scrape_web_tool(
             mode=ExtractionMode(extract_mode),
             prompt=prompt,
             css_selectors=css_selectors,
+            allow_empty=allow_empty,
         ),
     )
     agent = WebScrapingAgent()

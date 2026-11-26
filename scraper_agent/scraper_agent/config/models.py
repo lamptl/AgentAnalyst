@@ -51,6 +51,7 @@ class AuthConfig(BaseModel):
     totp_secret: Optional[str] = None
     extra_headers: Dict[str, str] = Field(default_factory=dict)
     save_session: bool = True
+    allowed_origins: List[HttpUrl] = Field(default_factory=list)
 
 
 class PaginationConfig(BaseModel):
@@ -64,6 +65,12 @@ class PaginationConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_page_range(self) -> "PaginationConfig":
+        if self.mode == PaginationMode.URL_PATTERN and not self.url_pattern:
+            raise ValueError("url_pattern is required for url_pattern pagination")
+        if self.url_pattern:
+            from urllib.parse import urlsplit
+            if urlsplit(self.url_pattern).scheme.lower() not in ("http", "https"):
+                raise ValueError("Pagination URLs must use HTTP or HTTPS")
         if self.end_page is not None and self.end_page < self.start_page:
             raise ValueError("end_page must be >= start_page")
         if self.page_numbers is not None:
@@ -99,6 +106,7 @@ class ExtractionConfig(BaseModel):
     use_deterministic_cache: bool = True
     use_vision_fallback: bool = True
     max_chunk_chars: int = Field(default=24000, ge=2000)
+    allow_empty: bool = False
 
 
 class CrawlJobRequest(BaseModel):
@@ -169,6 +177,7 @@ class PageCrawlRecord(BaseModel):
     screenshot_path: Optional[str] = None
     error: Optional[str] = None
     warnings: List[str] = Field(default_factory=list)
+    cache_hit: bool = False
 
 
 class TelemetryMetrics(BaseModel):
@@ -180,6 +189,7 @@ class TelemetryMetrics(BaseModel):
     raw_items_extracted: int = 0
     unique_items_extracted: int = 0
     duplicates_dropped: int = 0
+    items_limit_dropped: int = 0
     cache_hits: int = 0
     deterministic_hits: int = 0
     llm_calls: int = 0

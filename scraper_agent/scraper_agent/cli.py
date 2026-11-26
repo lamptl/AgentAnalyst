@@ -26,6 +26,7 @@ from scraper_agent.config.models import (
     PaginationConfig,
     PaginationMode,
 )
+from scraper_agent.config.settings import get_settings
 from scraper_agent.tools import get_agent_tool_schemas
 
 app = typer.Typer(
@@ -191,6 +192,8 @@ def wizard() -> None:
         default="",
     ).strip()
     profile_name = profile_name_raw or None
+    trusted_origins = Prompt.ask("Additional trusted SSO origins (comma-separated, or blank)", default="")
+    auth_origin = [value.strip() for value in trusted_origins.split(",") if value.strip()]
     from scraper_agent.config.settings import get_settings
 
     cfg_settings = get_settings()
@@ -213,7 +216,7 @@ def wizard() -> None:
 
     req = CrawlJobRequest(
         urls=urls,  # type: ignore[arg-type]
-        auth=AuthConfig(mode=auth_mode, profile_name=profile_name),
+        auth=AuthConfig(mode=auth_mode, profile_name=profile_name, allowed_origins=auth_origin or []),
         pagination=PaginationConfig(
             mode=pag_mode,
             start_page=start_page,
@@ -263,6 +266,8 @@ def run(
     url_pattern: Optional[str] = typer.Option(None, "--url-pattern"),
     auth_mode: AuthMode = typer.Option(AuthMode.AUTO, "--auth"),
     profile_name: Optional[str] = typer.Option(None, "--profile-name"),
+    auth_origin: Optional[List[str]] = typer.Option(None, "--auth-origin", help="Additional trusted origin for SSO/navigation; repeat as needed."),
+    allow_empty: bool = typer.Option(False, "--allow-empty", help="Explicitly accept a successful page with no records."),
     headless: bool = typer.Option(True, "--headless/--headful"),
     use_cache: bool = typer.Option(True, "--use-cache/--no-cache"),
     proxy: Optional[str] = typer.Option(None, "--proxy"),
@@ -273,7 +278,7 @@ def run(
     """Non-interactive CLI execution (ideal for scripts, npx wrappers, and external AI agents)."""
     req = CrawlJobRequest(
         urls=url,  # type: ignore[arg-type]
-        auth=AuthConfig(mode=auth_mode, profile_name=profile_name),
+        auth=AuthConfig(mode=auth_mode, profile_name=profile_name, allowed_origins=auth_origin or []),
         pagination=PaginationConfig(mode=pagination_mode, url_pattern=url_pattern),
         params=CrawlParams(
             max_pages=max_pages,
@@ -293,6 +298,7 @@ def run(
             prompt=prompt,
             css_selectors=json.loads(css_selectors_json) if css_selectors_json else None,
             llm_model=model,
+            allow_empty=allow_empty,
         ),
         export_formats=export_format,  # type: ignore[arg-type]
     )
@@ -318,6 +324,10 @@ def serve(
     port: int = typer.Option(8000, "--port"),
 ) -> None:
     """Start the FastAPI Web UI & REST/WebSocket server."""
+    from scraper_agent.http_security import loopback
+    settings = get_settings()
+    if host != "localhost" and not loopback(host) and not (settings.api_token or settings.api_tokens):
+        raise typer.BadParameter("Configure SCRAPER_API_TOKEN or SCRAPER_API_TOKENS before binding remotely.")
     console.print(f"[bold green]Starting Scraper Agent Web UI at http://{host}:{port}[/bold green]")
     uvicorn.run("scraper_agent.api:app", host=host, port=port, reload=False)
 

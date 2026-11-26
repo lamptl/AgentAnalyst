@@ -22,7 +22,9 @@ class CrawlCache:
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(str(self._db_path))
+        connection = sqlite3.connect(str(self._db_path))
+        connection.execute("PRAGMA secure_delete=ON")
+        return connection
 
     def _init_db(self) -> None:
         with self._connect() as conn:
@@ -34,10 +36,15 @@ class CrawlCache:
                     html TEXT NOT NULL,
                     markdown TEXT NOT NULL,
                     status_code INTEGER,
-                    created_at REAL NOT NULL
+                    created_at REAL NOT NULL,
+                    final_url TEXT
                 )
                 """
             )
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(page_cache)")}
+            if "final_url" not in columns:
+                conn.execute("DELETE FROM page_cache")  # Legacy entries may contain authenticated data.
+                conn.execute("ALTER TABLE page_cache ADD COLUMN final_url TEXT")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS selector_cache (
@@ -50,7 +57,7 @@ class CrawlCache:
 
     @staticmethod
     def _hash_url(url: str, profile_name: Optional[str] = None) -> str:
-        raw = f"{profile_name or 'default'}:{url}"
+        raw = f"v2:{profile_name or 'public'}:{url}"
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     @staticmethod
@@ -70,15 +77,16 @@ class CrawlCache:
         key = self._hash_url(url, profile_name=profile_name)
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT html, markdown, status_code, created_at FROM page_cache WHERE url_hash = ?",
+                "SELECT html, markdown, status_code, created_at, final_url FROM page_cache WHERE url_hash = ?",
                 (key,),
             ).fetchone()
         if not row:
             return None
-        html, markdown, status_code, created_at = row
+        html, markdown, status_code, created_at, final_url = row
         if time.time() - created_at > self._ttl:
             return None
-        return {"html": html, "markdown": markdown, "status_code": status_code}
+        return {"html": html, "markdown": markdown, "status_code": status_code,
+                "final_url": final_url or url, "fetched_at": created_at}
 
     def set_page(
         self,
@@ -87,15 +95,16 @@ class CrawlCache:
         markdown: str,
         status_code: Optional[int],
         profile_name: Optional[str] = None,
+        final_url: Optional[str] = None,
     ) -> None:
         key = self._hash_url(url, profile_name=profile_name)
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO page_cache (url_hash, url, html, markdown, status_code, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT OR REPLACE INTO page_cache (url_hash, url, html, markdown, status_code, created_at, final_url)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (key, url, html, markdown, status_code, time.time()),
+                (key, url, html, markdown, status_code, time.time(), final_url or url),
             )
 
     def delete_page(self, url: str, profile_name: Optional[str] = None) -> None:

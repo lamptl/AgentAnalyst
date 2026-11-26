@@ -202,6 +202,7 @@ class TaskManagerAgent:
                             username=st_cfg.username,
                             password=st_cfg.password,
                             totp_secret=st_cfg.totp_secret,
+                            allowed_origins=st_cfg.auth_allowed_origins,
                         ),
                         pagination=PaginationConfig(
                             mode=PaginationMode(st_cfg.pagination_mode),
@@ -224,6 +225,7 @@ class TaskManagerAgent:
                             prompt=st_cfg.prompt,
                             css_selectors=st_cfg.css_selectors,
                             llm_model=st_cfg.llm_model or request.llm_model,
+                            allow_empty=st_cfg.allow_empty,
                         ),
                         export_formats=["json", "csv", "markdown", "html"],
                     )

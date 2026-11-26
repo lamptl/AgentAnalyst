@@ -116,7 +116,7 @@ async def test_e2e_auth_pagination_deterministic_and_report(tmp_path: Path):
     thread.start()
 
     try:
-        settings = Settings(data_dir=tmp_path / "data", output_dir=tmp_path / "outputs")
+        settings = Settings(_env_file=None, data_dir=tmp_path / "data", output_dir=tmp_path / "outputs", allowed_networks=["127.0.0.0/8"])
         auth_called = False
 
         async def mock_auth_cb(challenge: AuthChallenge) -> AuthResolution:
@@ -204,6 +204,7 @@ async def test_e2e_zero_api_key_auto_fallback_markdown_only(monkeypatch, tmp_pat
     try:
         settings = Settings(
             _env_file=None,
+            allowed_networks=["127.0.0.0/8"],
             data_dir=tmp_path / "data",
             output_dir=tmp_path / "outputs",
             gemini_api_key=None,
@@ -244,7 +245,7 @@ async def test_e2e_css_only_mode(tmp_path: Path):
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
     try:
-        settings = Settings(data_dir=tmp_path / "data", output_dir=tmp_path / "outputs")
+        settings = Settings(_env_file=None, data_dir=tmp_path / "data", output_dir=tmp_path / "outputs", allowed_networks=["127.0.0.0/8"])
         agent = WebScrapingAgent(settings=settings)
         req = CrawlJobRequest(
             urls=[f"http://127.0.0.1:{port}/public?page=1"],

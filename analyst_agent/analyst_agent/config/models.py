@@ -241,6 +241,8 @@ class EmbeddedScrapeTaskConfig(BaseModel):
     page_timeout_ms: int = Field(default=30000, ge=1000)
     delay_between_pages_s: float = Field(default=1.0, ge=0.0)
     auth_mode: Literal["auto", "profile", "credentials", "interactive", "none"] = "auto"
+    auth_allowed_origins: List[str] = Field(default_factory=list)
+    allow_empty: bool = False
     profile_name: Optional[str] = None
     username: Optional[str] = None
     password: Optional[str] = None
