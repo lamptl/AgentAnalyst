@@ -1,0 +1,13 @@
+{
+  "name": "web-scraper-agent",
+  "version": "0.1.0",
+  "description": "NPX wrapper for AI Web Browser Scraping Agent (CLI Wizard, Web UI, JSON API, MCP Server)",
+  "bin": {
+    "web-scraper-agent": "./bin/cli.js"
+  },
+  "keywords": ["ai", "scraper", "playwright", "gemini", "mcp", "agent"],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

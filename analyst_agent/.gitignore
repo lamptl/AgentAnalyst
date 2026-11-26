@@ -1,0 +1,27 @@
+# Virtual environments & Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# Environment & Secrets
+.env
+.env.local
+*.enc
+.vault.key
+
+# Outputs & Runtime caches
+outputs/
+cache.db
+*.log
+
+# Node / NPX wrapper
+npx_wrapper/node_modules/
+
+# OS
+.DS_Store

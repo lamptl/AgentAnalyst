@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Data Analyst &amp; Multi-Skill Processing Workbench</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #090b10;
+      --bg-surface: #0f131a;
+      --bg-elevated: #151b24;
+      --bg-input: #0b0e14;
+      --border-hairline: #222a38;
+      --border-focus: #38bdf8;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .surface {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .input-field {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+    }
+
+    .seg-btn[aria-checked="true"] {
+      background-color: rgba(56, 189, 248, 0.15);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+    }
+
+    .skill-card[data-selected="true"] {
+      background-color: rgba(56, 189, 248, 0.11);
+      border-color: rgba(56, 189, 248, 0.6);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      color: #f1f5f9;
+      border-bottom: 2px solid #38bdf8;
+    }
+
+    .step-pill[data-status="running"] {
+      border-color: #38bdf8;
+      background-color: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+    }
+
+    .step-pill[data-status="completed"] {
+      border-color: rgba(16, 185, 129, 0.5);
+      background-color: rgba(16, 185, 129, 0.1);
+      color: #6ee7b7;
+    }
+
+    .step-pill[data-status="skipped"] {
+      border-color: #334155;
+      background-color: #0b0e14;
+      color: #64748b;
+    }
+
+    .step-pill[data-status="failed"] {
+      border-color: rgba(244, 63, 94, 0.6);
+      background-color: rgba(244, 63, 94, 0.12);
+      color: #fda4af;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #293244;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col">
+  <!-- Top Bar with Standalone Job Switcher -->
+  <header class="border-b border-[#222a38] bg-[#0c1017]/95 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-[1520px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center shrink-0 text-sky-400">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-slate-100 truncate">Data Analyst &amp; Multi-Skill Processing Agent</h1>
+          <p class="text-[11px] text-slate-400 truncate hidden sm:block">3 Input Modes • + Scrape Task Builder • 12+ Multi-Skills • Live Progress &amp; Logs</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <!-- Job History Switcher -->
+        <select id="jobHistorySelect" class="bg-[#151b24] border border-[#222a38] rounded-md px-2.5 py-1 text-xs text-slate-300 max-w-[210px]">
+          <option value="">Recent Tasks (0)</option>
+        </select>
+        <span id="keyBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-[#151b24] border border-[#222a38] text-slate-300">
+          <span id="keyDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+          <span id="keyText">Checking config...</span>
+        </span>
+        <span id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#151b24] border border-[#222a38] text-slate-300">
+          <span id="statusDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+          <span id="statusText">IDLE</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workbench -->
+  <main class="flex-1 max-w-[1520px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <!-- Left Control Panel -->
+    <section class="lg:col-span-5 xl:col-span-5 surface rounded-xl p-4 sm:p-5 space-y-4">
+      <form id="analystForm" class="space-y-4">
+        <!-- ============================================================ -->
+        <!-- 1. INPUT SOURCE OPTIONS (3 Tabs + Active Sources Summary)    -->
+        <!-- ============================================================ -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold text-slate-100 uppercase tracking-wider">1. Chọn Nguồn Input (Data Sources)</h2>
+            <span id="activeInputCountBadge" class="text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">0 sources</span>
+          </div>
+
+          <!-- 3 Input Option Tabs -->
+          <div class="grid grid-cols-3 gap-1.5" id="inputSourceTabs">
+            <button type="button" data-input-tab="paneScraperOut" aria-checked="true" class="seg-btn px-2 py-1.5 rounded-lg border border-[#222a38] bg-[#0b0e14] text-[11px] font-medium text-slate-300 text-center">
+              1. Outputs Scraper
+            </button>
+            <button type="button" data-input-tab="paneScrapeConfig" aria-checked="false" class="seg-btn px-2 py-1.5 rounded-lg border border-[#222a38] bg-[#0b0e14] text-[11px] font-medium text-slate-300 text-center">
+              2. + Config Cào Data
+            </button>
+            <button type="button" data-input-tab="paneBrowserExternal" aria-checked="false" class="seg-btn px-2 py-1.5 rounded-lg border border-[#222a38] bg-[#0b0e14] text-[11px] font-medium text-slate-300 text-center">
+              3. Nguồn Khác (Browser)
+            </button>
+          </div>
+
+          <!-- Option 1: Outputs của scraper_agent (Path / Job Selector) -->
+          <div id="paneScraperOut" class="input-option-pane rounded-lg bg-[#0b0e14] border border-[#222a38] p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-300">Chọn từ <code class="text-sky-400">scraper_agent/outputs</code></span>
+              <button type="button" id="refreshJobsBtn" class="text-[11px] text-sky-400 hover:underline">Làm mới danh sách</button>
+            </div>
+            <div id="scrapeJobsList" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-1.5 rounded bg-[#090b10] border border-[#1d2432]">
+              <span class="text-xs text-slate-500">Đang quét...</span>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="dataSources" class="text-[11px] text-slate-400">Đường dẫn File / Folder (mỗi dòng 1 path)</label>
+                <button type="button" id="openServerBrowserBtn1" class="text-[11px] text-sky-400 hover:underline">Duyệt thư mục trên máy...</button>
+              </div>
+              <textarea id="dataSources" rows="2" placeholder="../scraper_agent/outputs/job_xxxx/data.json" class="input-field w-full rounded-lg px-2.5 py-1.5 text-xs font-mono resize-y"></textarea>
+            </div>
+          </div>
+
+          <!-- Option 2: Config Task phần scraper_agent (+ Thêm Task Cào Data) -->
+          <div id="paneScrapeConfig" class="input-option-pane hidden rounded-lg bg-[#0b0e14] border border-[#222a38] p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-xs font-medium text-slate-200">Cấu hình Task Cào Data trực tiếp</span>
+                <p class="text-[11px] text-slate-400">Tạo 1 hoặc nhiều task cào web trước khi phân tích</p>
+              </div>
+              <button type="button" id="addScrapeTaskBtn" class="px-2.5 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-semibold text-xs hover:bg-sky-400 transition flex items-center gap-1">
+                <span>+ Config Cào Data</span>
+              </button>
+            </div>
+            <div id="scrapeTasksContainer" class="space-y-2 max-h-40 overflow-y-auto">
+              <div class="text-xs text-slate-500 py-2 text-center border border-dashed border-[#222a38] rounded-lg">
+                Chưa có task cào mới. Nhấn <strong>"+ Config Cào Data"</strong> để cấu hình URL, Auth, Phân trang &amp; Chế độ cào.
+              </div>
+            </div>
+          </div>
+
+          <!-- Option 3: Chọn từ nguồn khác (Browser File Picker / Server Browser) -->
+          <div id="paneBrowserExternal" class="input-option-pane hidden rounded-lg bg-[#0b0e14] border border-[#222a38] p-3 space-y-2.5">
+            <div class="border-2 border-dashed border-[#293244] hover:border-sky-500/50 rounded-lg p-3.5 text-center transition">
+              <input id="browserFileInput" type="file" multiple accept=".json,.csv,.jsonl,.md,.txt" class="hidden" />
+              <p class="text-xs text-slate-300 font-medium">Tải file từ trình duyệt máy tính (<code>.json</code>, <code>.csv</code>, <code>.jsonl</code>, <code>.md</code>)</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">File sẽ được tự động gắn <code>_meta.source_url</code> &amp; nạp vào Buffer</p>
+              <div class="mt-2.5 flex items-center justify-center gap-2">
+                <button type="button" id="triggerBrowserFileBtn" class="px-3 py-1.5 rounded-lg bg-sky-500/20 border border-sky-500/50 text-sky-300 text-xs font-semibold hover:bg-sky-500/30">
+                  Chọn File từ Trình duyệt...
+                </button>
+                <button type="button" id="openServerBrowserBtn2" class="px-3 py-1.5 rounded-lg bg-[#151b24] border border-[#222a38] text-slate-300 text-xs hover:border-slate-500">
+                  Duyệt File trên Server...
+                </button>
+              </div>
+            </div>
+            <div id="uploadedFilesList" class="space-y-1 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- 2. OUTPUT OPTIONS: MULTI-SKILL PICKER & EXPORT FORMATS       -->
+        <!-- ============================================================ -->
+        <div class="pt-2 border-t border-[#222a38] space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-xs font-semibold text-slate-100 uppercase tracking-wider">2. Tùy chọn Output &amp; Skills <span id="skillCountBadge" class="ml-1 px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[11px]">4 skills</span></h2>
+              <p class="text-[11px] text-slate-400">Chọn 1 hoặc nhiều Skill để chạy trên cùng nguồn data</p>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" id="selectAllSkillsBtn" class="px-2 py-1 rounded text-[11px] bg-[#151b24] border border-[#222a38] text-slate-300 hover:border-slate-500">All 12+</button>
+              <button type="button" id="selectCoreSkillsBtn" class="px-2 py-1 rounded text-[11px] bg-[#151b24] border border-[#222a38] text-slate-300 hover:border-slate-500">Core 4</button>
+              <button type="button" id="clearSkillsBtn" class="px-2 py-1 rounded text-[11px] bg-[#151b24] border border-[#222a38] text-slate-400 hover:border-slate-500">1 Skill</button>
+              <button type="button" id="openCustomSkillBtn" class="px-2 py-1 rounded text-[11px] bg-sky-500/15 border border-sky-500/40 text-sky-300 hover:bg-sky-500/25 font-medium">+ Skill</button>
+            </div>
+          </div>
+
+          <div id="skillsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-1"></div>
+
+          <!-- Export Format Checkboxes -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span class="text-[11px] text-slate-400 font-medium">Định dạng File Output:</span>
+            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="fmt-cb accent-sky-400" value="html" checked /> <span>HTML Dashboard</span></label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="fmt-cb accent-sky-400" value="markdown" checked /> <span>Markdown</span></label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="fmt-cb accent-sky-400" value="json" checked /> <span>JSON</span></label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="fmt-cb accent-sky-400" value="csv" checked /> <span>CSV Enriched</span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- 3. GOAL, REFERENCE PROJECT & EXECUTION MODE                  -->
+        <!-- ============================================================ -->
+        <div class="pt-2 border-t border-[#222a38] space-y-2.5">
+          <h2 class="text-xs font-semibold text-slate-100 uppercase tracking-wider">3. Mục tiêu Phân tích &amp; Reference Project</h2>
+          <div>
+            <textarea id="goal" rows="2" required class="input-field w-full rounded-lg px-3 py-1.5 text-xs resize-y">Phân tích xu hướng, vẽ biểu đồ, chẩn đoán dữ liệu và đề xuất cải tiến cụ thể.</textarea>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="refProjectPath" class="text-[11px] text-slate-400">Reference Project Path</label>
+                <button type="button" id="browseRefProjectBtn" class="text-[11px] text-sky-400 hover:underline">Chọn folder...</button>
+              </div>
+              <input id="refProjectPath" type="text" placeholder="../scraper_agent (tùy chọn)" class="input-field w-full rounded-lg px-2.5 py-1.5 text-xs font-mono" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="llmModelSelect" class="block text-[11px] text-slate-400">LLM Model</label>
+                <button type="button" id="refreshModelsBtn" class="text-[11px] text-sky-400 hover:underline">↻ Tải lại models</button>
+              </div>
+              <select id="llmModelSelect" class="input-field w-full rounded-lg px-2.5 py-1.5 text-xs font-mono">
+                <option value="">Đang kiểm tra API Key...</option>
+              </select>
+              <input id="llmModelCustom" type="text" placeholder="Nhập model tùy chỉnh (VD: gemini/gemini-2.5-pro)" class="input-field w-full rounded-lg px-2.5 py-1.5 text-xs font-mono mt-1.5 hidden" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5" id="modeGroup" role="radiogroup">
+            <button type="button" role="radio" aria-checked="true" data-value="auto" class="seg-btn px-2 py-1.5 rounded-lg border border-[#222a38] bg-[#0b0e14] text-xs font-medium text-slate-300 text-center">Auto</button>
+            <button type="button" role="radio" aria-checked="false" data-value="llm" class="seg-btn px-2 py-1.5 rounded-lg border border-[#222a38] bg-[#0b0e14] text-xs font-medium text-slate-300 text-center">LLM Full</button>
+            <button type="button" role="radio" aria-checked="false" data-value="deterministic_only" class="seg-btn px-2 py-1.5 rounded-lg border border-[#222a38] bg-[#0b0e14] text-xs font-medium text-slate-300 text-center">0-Token Fast</button>
+          </div>
+        </div>
+
+        <button type="submit" id="runBtn" class="w-full py-2.5 px-4 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition shadow-lg shadow-sky-500/10">
+          Chạy Xử Lý &amp; Phân Tích Data
+        </button>
+      </form>
+    </section>
+
+    <!-- Right Progress Monitor, Live Logs & Multi-Skill Output Explorer -->
+    <section class="lg:col-span-7 xl:col-span-7 space-y-4">
+      <!-- ============================================================ -->
+      <!-- VISUAL PROGRESS TRACKER & 6-STAGE PIPELINE STEPPER           -->
+      <!-- ============================================================ -->
+      <div class="surface rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-400" id="progressDot"></span>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-200">Tiến trình Xử lý (Pipeline Progress)</h3>
+          </div>
+          <span id="progressPctLabel" class="text-xs font-bold text-sky-400 font-mono">0%</span>
+        </div>
+
+        <!-- Overall Progress Bar -->
+        <div class="w-full h-2 bg-[#0b0e14] rounded-full overflow-hidden border border-[#222a38]">
+          <div id="progressBarFill" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <!-- 6-Stage Stepper Pills -->
+        <div id="pipelineStepper" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-1.5 text-[11px]">
+          <div class="step-pill rounded-lg border border-[#222a38] bg-[#0b0e14] px-2.5 py-1.5 text-slate-400" data-step="step_1_scrape" data-status="pending">
+            <div class="font-semibold truncate">1. Scrape Data</div>
+            <div class="text-[10px] opacity-75 truncate step-sub">Pending</div>
+          </div>
+          <div class="step-pill rounded-lg border border-[#222a38] bg-[#0b0e14] px-2.5 py-1.5 text-slate-400" data-step="step_2_buffer" data-status="pending">
+            <div class="font-semibold truncate">2. Buffer Clean</div>
+            <div class="text-[10px] opacity-75 truncate step-sub">Pending</div>
+          </div>
+          <div class="step-pill rounded-lg border border-[#222a38] bg-[#0b0e14] px-2.5 py-1.5 text-slate-400" data-step="step_3_coordinator" data-status="pending">
+            <div class="font-semibold truncate">3. Coordinator</div>
+            <div class="text-[10px] opacity-75 truncate step-sub">Pending</div>
+          </div>
+          <div class="step-pill rounded-lg border border-[#222a38] bg-[#0b0e14] px-2.5 py-1.5 text-slate-400" data-step="step_4_specialists" data-status="pending">
+            <div class="font-semibold truncate">4. Multi-Skills</div>
+            <div class="text-[10px] opacity-75 truncate step-sub">Pending</div>
+          </div>
+          <div class="step-pill rounded-lg border border-[#222a38] bg-[#0b0e14] px-2.5 py-1.5 text-slate-400" data-step="step_5_verifier" data-status="pending">
+            <div class="font-semibold truncate">5. Verifier</div>
+            <div class="text-[10px] opacity-75 truncate step-sub">Pending</div>
+          </div>
+          <div class="step-pill rounded-lg border border-[#222a38] bg-[#0b0e14] px-2.5 py-1.5 text-slate-400" data-step="step_6_publish" data-status="pending">
+            <div class="font-semibold truncate">6. Publish</div>
+            <div class="text-[10px] opacity-75 truncate step-sub">Pending</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div class="surface rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 uppercase">Unique Records</div>
+          <div id="kpiRecords" class="text-lg font-bold text-slate-100 mt-0.5">-</div>
+        </div>
+        <div class="surface rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 uppercase">Skills Executed</div>
+          <div id="kpiSkills" class="text-lg font-bold text-sky-400 mt-0.5">-</div>
+        </div>
+        <div class="surface rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 uppercase">Integrity Checks</div>
+          <div id="kpiScore" class="text-lg font-bold text-emerald-400 mt-0.5">-</div>
+        </div>
+        <div class="surface rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 uppercase">Grounded Citations</div>
+          <div id="kpiCitations" class="text-lg font-bold text-slate-100 mt-0.5">-</div>
+        </div>
+        <div class="surface rounded-xl p-3 col-span-2 sm:col-span-1">
+          <div class="text-[11px] text-slate-400 uppercase">Tokens / Cost</div>
+          <div id="kpiCost" class="text-sm font-bold text-slate-100 mt-1">-</div>
+        </div>
+      </div>
+
+      <!-- Live Execution & Progress Log Console -->
+      <div class="surface rounded-xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-200">Live Progress &amp; Stage Logs</h3>
+            <span id="logCountBadge" class="text-[11px] px-1.5 py-0.5 rounded bg-[#151b24] text-slate-400 border border-[#222a38]">0 events</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="logFilter" class="bg-[#0b0e14] border border-[#222a38] rounded px-2 py-0.5 text-[11px] text-slate-300">
+              <option value="all">Tất cả Stages &amp; Skills</option>
+              <option value="stage1_scraper">Stage 1A: Scraper</option>
+              <option value="stage1_buffer">Stage 1B: Buffer Clean</option>
+              <option value="stage2_coordinator">Stage 2: Coordinator</option>
+              <option value="skill:">Stage 3: Multi-Skills</option>
+              <option value="stage4_verifier">Stage 4: Verifier</option>
+            </select>
+            <button type="button" id="clearLogsBtn" class="text-[11px] text-slate-400 hover:text-slate-200">Xóa log</button>
+          </div>
+        </div>
+        <div id="logConsole" class="bg-[#07090d] border border-[#1d2432] rounded-lg p-3 h-44 overflow-y-auto font-mono text-xs space-y-1.5">
+          <div class="text-slate-500">Sẵn sàng. Chọn nguồn Input (1/2/3) và các Skills muốn xuất ở bảng bên trái rồi nhấn "Chạy Xử Lý &amp; Phân Tích Data".</div>
+        </div>
+      </div>
+
+      <!-- Tabbed Multi-Skill Output Explorer -->
+      <div class="surface rounded-xl overflow-hidden">
+        <div class="border-b border-[#222a38] px-4 flex items-center gap-5 overflow-x-auto bg-[#0c1017]">
+          <button type="button" class="tab-btn py-3 text-xs font-semibold text-slate-400 whitespace-nowrap" aria-selected="true" data-tab="tabSkills">Kết Quả Từng Skill</button>
+          <button type="button" class="tab-btn py-3 text-xs font-semibold text-slate-400 whitespace-nowrap" aria-selected="false" data-tab="tabCharts">Chart Power BI</button>
+          <button type="button" class="tab-btn py-3 text-xs font-semibold text-slate-400 whitespace-nowrap" aria-selected="false" data-tab="tabOverview">Tổng Quan &amp; Thống Kê</button>
+          <button type="button" class="tab-btn py-3 text-xs font-semibold text-slate-400 whitespace-nowrap" aria-selected="false" data-tab="tabBacklog">Gap &amp; Backlog Cải Tiến</button>
+          <button type="button" class="tab-btn py-3 text-xs font-semibold text-slate-400 whitespace-nowrap" aria-selected="false" data-tab="tabItems">Data Đã Xử Lý (_meta)</button>
+          <button type="button" class="tab-btn py-3 text-xs font-semibold text-slate-400 whitespace-nowrap" aria-selected="false" data-tab="tabJson">Raw JSON</button>
+        </div>
+
+        <div class="p-4 sm:p-5">
+          <!-- Tab 1: Multi-Skill Outputs -->
+          <div id="tabSkills" class="tab-pane space-y-4">
+            <div id="artifactLinksBar" class="hidden flex-wrap items-center gap-2 p-3 rounded-lg bg-sky-500/10 border border-sky-500/30"></div>
+            <div id="skillSubTabs" class="flex flex-wrap gap-1.5"></div>
+            <div id="skillDetailView" class="bg-[#0b0e14] border border-[#222a38] rounded-xl p-4 text-sm text-slate-200 whitespace-pre-wrap leading-relaxed min-h-[260px]">
+              Chạy phân tích để xem kết quả chi tiết của từng Skill tại đây.
+            </div>
+          </div>
+
+          <!-- Tab 2: Chart Power Interactive Canvas -->
+          <div id="tabCharts" class="tab-pane hidden space-y-4">
+            <div id="chartsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="text-xs text-slate-500">Chọn skill "Chart Power" để vẽ biểu đồ tương tác trực tiếp tại đây.</div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Executive & Stage 1 Quantitative Stats -->
+          <div id="tabOverview" class="tab-pane hidden space-y-4">
+            <div class="bg-[#0b0e14] border border-[#222a38] rounded-xl p-4">
+              <h4 class="text-xs font-semibold uppercase text-sky-400 mb-1.5">Executive Summary</h4>
+              <p id="execSummaryText" class="text-sm text-slate-200 leading-relaxed">-</p>
+            </div>
+            <div>
+              <h4 class="text-xs font-semibold uppercase text-slate-300 mb-2">Thống kê định lượng Stage 1 (0-Token Ground Truth)</h4>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-[#222a38] text-slate-400 bg-[#0b0e14]">
+                      <th class="py-2 px-3">Field</th><th class="py-2 px-3">Count</th><th class="py-2 px-3">Min</th><th class="py-2 px-3">Median</th><th class="py-2 px-3">Mean</th><th class="py-2 px-3">Max</th><th class="py-2 px-3">IQR (P25–P75)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="statsTableBody" class="divide-y divide-[#1e2634]"></tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <h4 class="text-xs font-semibold uppercase text-slate-300 mb-2">Xu hướng &amp; Tín hiệu nổi bật (Grounded in _meta.source_url)</h4>
+              <div id="trendsList" class="space-y-2.5"></div>
+            </div>
+          </div>
+
+          <!-- Tab 4: Gap Matrix & Prioritized Backlog -->
+          <div id="tabBacklog" class="tab-pane hidden space-y-4">
+            <div>
+              <h4 class="text-xs font-semibold uppercase text-slate-300 mb-2">Ma trận So sánh (Benchmark &amp; Reference Project Gap Matrix)</h4>
+              <div id="gapsList" class="space-y-2"></div>
+            </div>
+            <div>
+              <h4 class="text-xs font-semibold uppercase text-slate-300 mb-2">Backlog Cải tiến Ưu tiên (P0 / P1 / P2)</h4>
+              <div id="actionsList" class="space-y-2.5"></div>
+            </div>
+          </div>
+
+          <!-- Tab 5: Enriched Data with _meta.source_url -->
+          <div id="tabItems" class="tab-pane hidden space-y-3">
+            <input id="itemSearchInput" type="search" placeholder="Tìm kiếm bản ghi theo từ khóa, category, sentiment hoặc source URL..." class="input-field w-full rounded-lg px-3 py-1.5 text-xs" />
+            <div id="itemsTableWrap" class="max-h-[420px] overflow-y-auto space-y-2"></div>
+          </div>
+
+          <!-- Tab 6: Raw JSON -->
+          <div id="tabJson" class="tab-pane hidden">
+            <pre id="rawJsonPre" class="bg-[#07090d] border border-[#1d2432] rounded-lg p-3 text-xs font-mono text-slate-300 max-h-[460px] overflow-auto">No report yet.</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================================================================ -->
+  <!-- MODAL 1: '+' CONFIG TASK CÀO DATA (EMBEDDED SCRAPER_AGENT MODAL) -->
+  <!-- ================================================================ -->
+  <div id="scrapeConfigModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="surface rounded-xl max-w-xl w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-[#222a38] pb-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-100">Cấu hình Task Cào Data (<code class="text-sky-400">scraper_agent</code>)</h3>
+          <p class="text-[11px] text-slate-400">Task này sẽ tự động chạy cào và đổ thẳng <code>data.json</code> vào luồng phân tích</p>
+        </div>
+        <button type="button" id="closeScrapeModalBtn" class="text-slate-400 hover:text-slate-200 text-sm">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-slate-300 mb-1">Tên gợi nhớ Task</label>
+            <input id="stLabel" type="text" value="Scrape Task #1" class="input-field w-full rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">Chế độ Trích xuất (Extraction Mode)</label>
+            <select id="stExtractMode" class="input-field w-full rounded-lg px-2.5 py-1.5">
+              <option value="auto">Auto (Hybrid LLM + CSS Cache)</option>
+              <option value="markdown_only">Markdown Only (0 API Key)</option>
+              <option value="llm">LLM Structured</option>
+              <option value="css">CSS Selectors (0 API Key)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 mb-1">Target URL(s) cần cào (mỗi dòng 1 URL)</label>
+          <textarea id="stUrls" rows="2" placeholder="https://books.toscrape.com/" class="input-field w-full rounded-lg px-2.5 py-1.5 font-mono"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 mb-1">Yêu cầu dữ liệu cần bóc tách (Extraction Prompt)</label>
+          <input id="stPrompt" type="text" value="Extract main items, titles, prices, ratings, summaries, and links" class="input-field w-full rounded-lg px-2.5 py-1.5" />
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">Phân trang</label>
+            <select id="stPagination" class="input-field w-full rounded-lg px-2 py-1.5">
+              <option value="auto">Auto</option>
+              <option value="url_pattern">URL Pattern</option>
+              <option value="click_selector">Click Next</option>
+              <option value="infinite_scroll">Infinite Scroll</option>
+              <option value="none">None (1 trang)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Max Pages</label>
+            <input id="stMaxPages" type="number" min="1" max="100" value="3" class="input-field w-full rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Max Items</label>
+            <input id="stMaxItems" type="number" min="1" placeholder="Không giới hạn" class="input-field w-full rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Timeout (s)</label>
+            <input id="stTimeout" type="number" min="10" value="300" class="input-field w-full rounded-lg px-2.5 py-1.5" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">Chế độ Đăng nhập (Auth)</label>
+            <select id="stAuthMode" class="input-field w-full rounded-lg px-2 py-1.5">
+              <option value="auto">Auto / Saved Profile</option>
+              <option value="none">None (Public)</option>
+              <option value="profile">Profile</option>
+              <option value="interactive">Interactive (Mở trình duyệt)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Auth Profile Name</label>
+            <input id="stProfile" type="text" placeholder="Auto theo domain" class="input-field w-full rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div class="flex items-end pb-1">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-slate-300">
+              <input id="stHeadless" type="checkbox" checked class="accent-sky-400" />
+              <span>Chạy ngầm (Headless)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-[#222a38]">
+        <button type="button" id="cancelScrapeModalBtn" class="px-3 py-1.5 rounded-lg border border-[#222a38] text-xs text-slate-300">Hủy</button>
+        <button type="button" id="saveScrapeTaskBtn" class="px-4 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-semibold text-xs">+ Thêm vào Danh sách Input</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- MODAL 2: SERVER FILE / FOLDER BROWSER                            -->
+  <!-- ================================================================ -->
+  <div id="fsBrowserModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="surface rounded-xl max-w-xl w-full p-5 space-y-3">
+      <div class="flex items-center justify-between border-b border-[#222a38] pb-2.5">
+        <h3 class="text-sm font-semibold text-slate-100" id="fsBrowserTitle">Chọn File hoặc Thư mục</h3>
+        <button type="button" id="closeFsBrowserBtn" class="text-slate-400 hover:text-slate-200 text-sm">✕</button>
+      </div>
+      <div class="flex items-center justify-between gap-2 bg-[#0b0e14] border border-[#222a38] rounded-lg px-3 py-1.5 text-xs font-mono">
+        <span id="fsCurrentPath" class="truncate text-sky-300">/</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="fsUpBtn" class="px-2 py-0.5 rounded bg-[#151b24] text-slate-300 border border-[#222a38]">↑ Lên 1 cấp</button>
+          <button type="button" id="fsSelectCurrentDirBtn" class="px-2.5 py-0.5 rounded bg-sky-500 text-slate-950 font-sans font-semibold">Chọn Thư mục này</button>
+        </div>
+      </div>
+      <div id="fsEntriesList" class="max-h-72 overflow-y-auto divide-y divide-[#1e2634] bg-[#0b0e14] border border-[#222a38] rounded-lg text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- MODAL 3: CREATE CUSTOM DATA PROCESSING SKILL                     -->
+  <!-- ================================================================ -->
+  <div id="customSkillModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="surface rounded-xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-slate-100">Tạo Custom Skill Xử Lý Data Mới</h3>
+        <button type="button" id="closeCustomSkillBtn" class="text-slate-400 hover:text-slate-200 text-sm">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Skill ID (slug)</label>
+            <input id="csId" type="text" placeholder="pricing_psychologist" class="input-field w-full rounded-lg px-2.5 py-1.5 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Tên hiển thị</label>
+            <input id="csName" type="text" placeholder="Pricing Psychology Auditor" class="input-field w-full rounded-lg px-2.5 py-1.5 text-xs" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Mô tả nhiệm vụ</label>
+          <input id="csDesc" type="text" placeholder="Phân tích chiến thuật định giá, gói cước và đề xuất mức giá tối ưu" class="input-field w-full rounded-lg px-2.5 py-1.5 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">System Instruction / Prompt</label>
+          <textarea id="csPrompt" rows="3" placeholder="Analyze pricing tiers, anchoring effects, and decoy packages across the dataset..." class="input-field w-full rounded-lg px-2.5 py-1.5 text-xs"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="cancelCustomSkillBtn" class="px-3 py-1.5 rounded-lg border border-[#222a38] text-xs text-slate-300">Hủy</button>
+        <button type="button" id="saveCustomSkillBtn" class="px-3.5 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-semibold text-xs">Lưu &amp; Chọn Skill</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allSkills = [];
+    let selectedSkills = new Set(['executive_report', 'trend_analysis', 'chart_power', 'project_improver']);
+    let configuredScrapeTasks = [];
+    let uploadedFiles = [];
+    let currentMode = 'auto';
+    let allEvents = [];
+    let currentReport = null;
+    let chartInstances = [];
+    let fsTargetMode = 'dataSources'; // 'dataSources' or 'refProjectPath'
+    let fsCurrentDir = '';
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function updateInputCountBadge() {
+      const dsLines = document.getElementById('dataSources').value.split('\n').map(x => x.trim()).filter(Boolean);
+      const total = dsLines.length + configuredScrapeTasks.length;
+      document.getElementById('activeInputCountBadge').textContent =
+        `${dsLines.length} file(s) • ${configuredScrapeTasks.length} scrape task(s)`;
+    }
+
+    document.getElementById('dataSources').addEventListener('input', updateInputCountBadge);
+
+    // 3 Input Option Tabs switching
+    document.querySelectorAll('#inputSourceTabs button').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('#inputSourceTabs button').forEach(b => b.setAttribute('aria-checked', 'false'));
+        document.querySelectorAll('.input-option-pane').forEach(p => p.classList.add('hidden'));
+        btn.setAttribute('aria-checked', 'true');
+        document.getElementById(btn.dataset.inputTab).classList.remove('hidden');
+      };
+    });
+
+    function populateModelSelect(models, defaultModel, hasKey) {
+      const sel = document.getElementById('llmModelSelect');
+      const customInp = document.getElementById('llmModelCustom');
+      sel.innerHTML = '';
+
+      if (!hasKey || !models || !models.length) {
+        sel.innerHTML = `
+          <option value="">0-Token Mode (Chưa cấu hình API Key)</option>
+          <option value="__custom__">+ Nhập tên Model thủ công...</option>
+        `;
+        customInp.classList.add('hidden');
+        return;
+      }
+
+      models.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m === defaultModel ? `${m} (Default)` : m;
+        if (m === defaultModel) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      const customOpt = document.createElement('option');
+      customOpt.value = '__custom__';
+      customOpt.textContent = '+ Nhập Model khác (Custom)...';
+      sel.appendChild(customOpt);
+      customInp.classList.add('hidden');
+    }
+
+    document.getElementById('llmModelSelect').addEventListener('change', (e) => {
+      const customInp = document.getElementById('llmModelCustom');
+      if (e.target.value === '__custom__') {
+        customInp.classList.remove('hidden');
+        customInp.focus();
+      } else {
+        customInp.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('refreshModelsBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('refreshModelsBtn');
+      btn.textContent = 'Đang tải...';
+      try {
+        const res = await fetch('/api/models');
+        if (res.ok) {
+          const data = await res.json();
+          populateModelSelect(data.models || [], data.default_model, data.has_llm_key);
+        }
+      } finally {
+        btn.textContent = '↻ Tải lại models';
+      }
+    });
+
+    function getSelectedLlmModel() {
+      const selVal = document.getElementById('llmModelSelect').value;
+      if (selVal === '__custom__') {
+        return document.getElementById('llmModelCustom').value.trim() || null;
+      }
+      return selVal || null;
+    }
+
+    async function loadDefaults() {
+      const res = await fetch('/api/config/defaults');
+      const cfg = await res.json();
+      fsCurrentDir = cfg.workspace_root || '';
+      const keyDot = document.getElementById('keyDot');
+      const keyText = document.getElementById('keyText');
+      if (cfg.has_llm_key) {
+        keyDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        keyText.textContent = `LLM Ready (${cfg.default_model})`;
+      } else {
+        keyDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+        keyText.textContent = '0-Token Deterministic Mode';
+      }
+      populateModelSelect(cfg.available_models || [], cfg.default_model, cfg.has_llm_key);
+      allSkills = cfg.skills || [];
+      renderSkillsGrid();
+      renderScrapeJobs(cfg.available_scrape_jobs || []);
+      refreshJobHistory();
+    }
+
+    function renderScrapeJobs(jobs) {
+      const box = document.getElementById('scrapeJobsList');
+      if (!jobs.length) {
+        box.innerHTML = '<span class="text-xs text-slate-500">Chưa có job trong ../scraper_agent/outputs. Hãy dùng tab "+ Config Cào Data" hoặc "Nguồn Khác".</span>';
+        updateInputCountBadge();
+        return;
+      }
+      box.innerHTML = '';
+      jobs.forEach(j => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-2.5 py-1 rounded-md text-xs font-mono bg-[#151b24] border border-[#222a38] text-sky-300 hover:border-sky-400 transition';
+        btn.textContent = `+ ${j.job_id}`;
+        btn.onclick = () => {
+          const ta = document.getElementById('dataSources');
+          const lines = ta.value.split('\n').map(x => x.trim()).filter(Boolean);
+          if (!lines.includes(j.path)) {
+            lines.push(j.path);
+            ta.value = lines.join('\n');
+            updateInputCountBadge();
+          }
+        };
+        box.appendChild(btn);
+      });
+      const ta = document.getElementById('dataSources');
+      if (!ta.value.trim() && jobs[0]) {
+        ta.value = jobs[0].path;
+      }
+      updateInputCountBadge();
+    }
+
+    // ================================================================
+    // OPTION 2: '+' CONFIG TASK CÀO DATA BUILDER
+    // ================================================================
+    const scrapeModal = document.getElementById('scrapeConfigModal');
+    document.getElementById('addScrapeTaskBtn').onclick = () => {
+      document.getElementById('stLabel').value = `Scrape Task #${configuredScrapeTasks.length + 1}`;
+      scrapeModal.classList.remove('hidden');
+      scrapeModal.classList.add('flex');
+    };
+    document.getElementById('closeScrapeModalBtn').onclick = () => { scrapeModal.classList.add('hidden'); scrapeModal.classList.remove('flex'); };
+    document.getElementById('cancelScrapeModalBtn').onclick = () => { scrapeModal.classList.add('hidden'); scrapeModal.classList.remove('flex'); };
+
+    document.getElementById('saveScrapeTaskBtn').onclick = () => {
+      const urls = document.getElementById('stUrls').value.split('\n').map(x => x.trim()).filter(Boolean);
+      if (!urls.length) {
+        alert('Vui lòng nhập ít nhất 1 URL cần cào.');
+        return;
+      }
+      const maxItemsRaw = document.getElementById('stMaxItems').value.trim();
+      const taskCfg = {
+        task_label: document.getElementById('stLabel').value.trim() || `Scrape Task #${configuredScrapeTasks.length + 1}`,
+        urls: urls,
+        extract_mode: document.getElementById('stExtractMode').value,
+        prompt: document.getElementById('stPrompt').value.trim() || 'Extract main content',
+        pagination_mode: document.getElementById('stPagination').value,
+        max_pages: parseInt(document.getElementById('stMaxPages').value || '3', 10),
+        max_items: maxItemsRaw ? parseInt(maxItemsRaw, 10) : null,
+        total_timeout_s: parseInt(document.getElementById('stTimeout').value || '300', 10),
+        auth_mode: document.getElementById('stAuthMode').value,
+        profile_name: document.getElementById('stProfile').value.trim() || null,
+        headless: document.getElementById('stHeadless').checked
+      };
+      configuredScrapeTasks.push(taskCfg);
+      renderConfiguredScrapeTasks();
+      updateInputCountBadge();
+      scrapeModal.classList.add('hidden');
+      scrapeModal.classList.remove('flex');
+    };
+
+    function renderConfiguredScrapeTasks() {
+      const box = document.getElementById('scrapeTasksContainer');
+      if (!configuredScrapeTasks.length) {
+        box.innerHTML = '<div class="text-xs text-slate-500 py-2 text-center border border-dashed border-[#222a38] rounded-lg">Chưa có task cào mới. Nhấn <strong>"+ Config Cào Data"</strong> để thêm.</div>';
+        return;
+      }
+      box.innerHTML = configuredScrapeTasks.map((t, idx) => `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#151b24] border border-sky-500/30 text-xs">
+          <div class="min-w-0">
+            <div class="font-semibold text-sky-300 truncate">${esc(t.task_label)} <span class="text-slate-400 font-normal">(${t.extract_mode} • ${t.max_pages} pages)</span></div>
+            <div class="text-[11px] font-mono text-slate-400 truncate">${esc(t.urls.join(', '))}</div>
+          </div>
+          <button type="button" onclick="removeScrapeTask(${idx})" class="text-rose-400 hover:text-rose-300 px-2 py-0.5 shrink-0">Xóa</button>
+        </div>
+      `).join('');
+    }
+
+    window.removeScrapeTask = function(idx) {
+      configuredScrapeTasks.splice(idx, 1);
+      renderConfiguredScrapeTasks();
+      updateInputCountBadge();
+    };
+
+    // ================================================================
+    // OPTION 3: BROWSER FILE UPLOAD & SERVER FILE BROWSER
+    // ================================================================
+    const fileInput = document.getElementById('browserFileInput');
+    document.getElementById('triggerBrowserFileBtn').onclick = () => fileInput.click();
+    fileInput.onchange = async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const f of files) {
+        const text = await f.text();
+        const res = await fetch('/api/sources/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: f.name, content: text })
+        });
+        if (res.ok) {
+          const info = await res.json();
+          uploadedFiles.push(info);
+          const ta = document.getElementById('dataSources');
+          const lines = ta.value.split('\n').map(x => x.trim()).filter(Boolean);
+          if (!lines.includes(info.saved_path)) {
+            lines.push(info.saved_path);
+            ta.value = lines.join('\n');
+          }
+        }
+      }
+      renderUploadedFiles();
+      updateInputCountBadge();
+    };
+
+    function renderUploadedFiles() {
+      const box = document.getElementById('uploadedFilesList');
+      box.innerHTML = uploadedFiles.map(u =>
+        `<div class="flex items-center justify-between px-2.5 py-1 rounded bg-[#151b24] border border-emerald-500/30 text-emerald-300"><span>✓ ${esc(u.filename)}</span><span class="font-mono text-[10px] text-slate-400">${(u.size_bytes / 1024).toFixed(1)} KB</span></div>`
+      ).join('');
+    }
+
+    // Server File Browser Modal
+    const fsModal = document.getElementById('fsBrowserModal');
+    async function openFsBrowser(targetMode) {
+      fsTargetMode = targetMode;
+      document.getElementById('fsBrowserTitle').textContent =
+        targetMode === 'refProjectPath' ? 'Chọn Thư mục Reference Project' : 'Chọn File Data (.json, .csv, .jsonl, .md) hoặc Job Folder';
+      fsModal.classList.remove('hidden');
+      fsModal.classList.add('flex');
+      await loadFsDir(fsCurrentDir);
+    }
+
+    document.getElementById('openServerBrowserBtn1').onclick = () => openFsBrowser('dataSources');
+    document.getElementById('openServerBrowserBtn2').onclick = () => openFsBrowser('dataSources');
+    document.getElementById('browseRefProjectBtn').onclick = () => openFsBrowser('refProjectPath');
+    document.getElementById('closeFsBrowserBtn').onclick = () => { fsModal.classList.add('hidden'); fsModal.classList.remove('flex'); };
+
+    async function loadFsDir(dirPath) {
+      const url = dirPath ? `/api/fs/browse?path=${encodeURIComponent(dirPath)}` : '/api/fs/browse';
+      const res = await fetch(url);
+      const data = await res.json();
+      fsCurrentDir = data.current_path;
+      document.getElementById('fsCurrentPath').textContent = data.current_path;
+      document.getElementById('fsUpBtn').onclick = () => { if (data.parent_path) loadFsDir(data.parent_path); };
+      document.getElementById('fsSelectCurrentDirBtn').onclick = () => {
+        applyFsSelection(data.current_path);
+      };
+
+      const list = document.getElementById('fsEntriesList');
+      list.innerHTML = (data.entries || []).map(en => `
+        <div class="flex items-center justify-between px-3 py-2 hover:bg-[#151b24] cursor-pointer" onclick="onFsEntryClick('${esc(en.path)}', ${en.is_dir})">
+          <div class="flex items-center gap-2 truncate">
+            <span class="${en.is_dir ? 'text-sky-400 font-semibold' : 'text-slate-300'}">${en.is_dir ? '[DIR]' : '[FILE]'} ${esc(en.name)}</span>
+            ${en.is_scrape_job ? '<span class="px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300 text-[10px]">data.json</span>' : ''}
+          </div>
+          <button type="button" onclick="event.stopPropagation(); applyFsSelection('${esc(en.path)}')" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[11px] hover:bg-sky-500/30">Chọn</button>
+        </div>
+      `).join('') || '<div class="p-3 text-slate-500">Thư mục trống.</div>';
+    }
+
+    window.onFsEntryClick = function(p, isDir) {
+      if (isDir) loadFsDir(p);
+      else applyFsSelection(p);
+    };
+
+    window.applyFsSelection = function(p) {
+      if (fsTargetMode === 'refProjectPath') {
+        document.getElementById('refProjectPath').value = p;
+      } else {
+        const ta = document.getElementById('dataSources');
+        const lines = ta.value.split('\n').map(x => x.trim()).filter(Boolean);
+        if (!lines.includes(p)) {
+          lines.push(p);
+          ta.value = lines.join('\n');
+        }
+        updateInputCountBadge();
+      }
+      fsModal.classList.add('hidden');
+      fsModal.classList.remove('flex');
+    };
+
+    // ================================================================
+    // MULTI-SKILL SELECTOR
+    // ================================================================
+    function renderSkillsGrid() {
+      const grid = document.getElementById('skillsGrid');
+      grid.innerHTML = '';
+      allSkills.forEach(sk => {
+        const isSel = selectedSkills.has(sk.skill_id);
+        const card = document.createElement('div');
+        card.className = 'skill-card cursor-pointer rounded-lg border border-[#222a38] bg-[#0b0e14] p-2 transition flex flex-col justify-between gap-1';
+        card.dataset.selected = isSel ? 'true' : 'false';
+        card.onclick = () => {
+          if (selectedSkills.has(sk.skill_id) && selectedSkills.size > 1) selectedSkills.delete(sk.skill_id);
+          else selectedSkills.add(sk.skill_id);
+          renderSkillsGrid();
+        };
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-semibold text-slate-100 truncate">${isSel ? '✓ ' : ''}${esc(sk.name)}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#151b24] text-sky-300 border border-[#222a38] uppercase shrink-0">${esc(sk.category)}</span>
+          </div>
+          <p class="text-[11px] text-slate-400 line-clamp-2 leading-snug">${esc(sk.description)}</p>
+        `;
+        grid.appendChild(card);
+      });
+      document.getElementById('skillCountBadge').textContent = `${selectedSkills.size} skills`;
+    }
+
+    document.getElementById('selectAllSkillsBtn').onclick = () => {
+      allSkills.forEach(s => selectedSkills.add(s.skill_id));
+      renderSkillsGrid();
+    };
+    document.getElementById('selectCoreSkillsBtn').onclick = () => {
+      selectedSkills = new Set(['executive_report', 'trend_analysis', 'chart_power', 'project_improver']);
+      renderSkillsGrid();
+    };
+    document.getElementById('clearSkillsBtn').onclick = () => {
+      selectedSkills = new Set(['executive_report']);
+      renderSkillsGrid();
+    };
+    document.getElementById('refreshJobsBtn').onclick = async () => {
+      const r = await fetch('/api/scrape-jobs');
+      const d = await r.json();
+      renderScrapeJobs(d.jobs || []);
+    };
+
+    // Segmented mode buttons
+    document.querySelectorAll('#modeGroup .seg-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('#modeGroup .seg-btn').forEach(b => b.setAttribute('aria-checked', 'false'));
+        btn.setAttribute('aria-checked', 'true');
+        currentMode = btn.dataset.value;
+      };
+    });
+
+    // Tabs switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-selected', 'false'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+        btn.setAttribute('aria-selected', 'true');
+        document.getElementById(btn.dataset.tab).classList.remove('hidden');
+      };
+    });
+
+    // ================================================================
+    // VISUAL PROGRESS BAR, 6-STAGE STEPPER & LIVE LOG CONSOLE
+    // ================================================================
+    function setProgress(pct) {
+      const val = Math.max(0, Math.min(100, pct || 0));
+      document.getElementById('progressPctLabel').textContent = `${val}%`;
+      document.getElementById('progressBarFill').style.width = `${val}%`;
+    }
+
+    function renderSteps(steps) {
+      (steps || []).forEach(st => {
+        const el = document.querySelector(`#pipelineStepper [data-step="${st.step_id}"]`);
+        if (!el) return;
+        el.dataset.status = st.status;
+        const sub = el.querySelector('.step-sub');
+        if (sub) {
+          sub.textContent = st.summary || st.status.toUpperCase();
+          sub.title = st.summary || '';
+        }
+      });
+    }
+
+    function resetSteps() {
+      setProgress(0);
+      document.querySelectorAll('#pipelineStepper .step-pill').forEach(el => {
+        el.dataset.status = 'pending';
+        const sub = el.querySelector('.step-sub');
+        if (sub) sub.textContent = 'Pending';
+      });
+    }
+
+    function appendLog(ev) {
+      allEvents.push(ev);
+      if (ev.progress_pct != null) setProgress(ev.progress_pct);
+      renderLogs();
+    }
+
+    function renderLogs() {
+      const box = document.getElementById('logConsole');
+      const filter = document.getElementById('logFilter').value;
+      const filtered = allEvents.filter(e => filter === 'all' || (e.stage || '').includes(filter));
+      document.getElementById('logCountBadge').textContent = `${allEvents.length} events`;
+      if (!filtered.length) {
+        box.innerHTML = '<div class="text-slate-500">Không có log khớp bộ lọc.</div>';
+        return;
+      }
+      box.innerHTML = filtered.map(e => {
+        const ts = (e.timestamp || '').split('T')[1]?.slice(0, 8) || '';
+        const pctTag = e.progress_pct != null ? `<span class="text-slate-500">${e.progress_pct}%</span> ` : '';
+        const color = e.level === 'success' ? 'text-emerald-400' : e.level === 'warning' ? 'text-amber-400' : e.level === 'error' ? 'text-rose-400' : 'text-sky-300';
+        return `<div><span class="text-slate-500">${esc(ts)}</span> ${pctTag}<span class="px-1.5 py-0.2 rounded bg-[#151b24] text-slate-300">[${esc(e.stage)}]</span> <span class="${color}">${esc(e.message)}</span></div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById('logFilter').onchange = renderLogs;
+    document.getElementById('clearLogsBtn').onclick = () => { allEvents = []; renderLogs(); };
+
+    // Custom Skill Modal
+    const modal = document.getElementById('customSkillModal');
+    document.getElementById('openCustomSkillBtn').onclick = () => { modal.classList.remove('hidden'); modal.classList.add('flex'); };
+    document.getElementById('closeCustomSkillBtn').onclick = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+    document.getElementById('cancelCustomSkillBtn').onclick = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+    document.getElementById('saveCustomSkillBtn').onclick = async () => {
+      const spec = {
+        skill_id: document.getElementById('csId').value.trim() || 'custom_skill',
+        name: document.getElementById('csName').value.trim() || 'Custom Skill',
+        category: 'custom',
+        description: document.getElementById('csDesc').value.trim() || 'Custom data analysis skill',
+        system_instruction: document.getElementById('csPrompt').value.trim(),
+        produces_html_artifact: false,
+        builtin: false
+      };
+      const res = await fetch('/api/skills/custom', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(spec)
+      });
+      if (res.ok) {
+        const d = await res.json();
+        allSkills = d.skills;
+        selectedSkills.add(d.skill.skill_id);
+        renderSkillsGrid();
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    };
+
+    function safeSourceUrl(value) {
+      try { const u = new URL(String(value)); return ['http:', 'https:', 'file:'].includes(u.protocol) ? u.href : '#'; }
+      catch { return '#'; }
+    }
+
+    function toOutputUrl(absPath) {
+      const entry = Object.entries(currentReport?.exported_files || {}).find(([, path]) => path === absPath);
+      const url = entry ? currentReport.exported_urls?.[entry[0]] : null;
+      return url && url.startsWith('/outputs/') ? url : '#';
+    }
+
+    function renderReport(rep) {
+      currentReport = rep;
+      const b = rep.buffer_summary || {};
+      const v = rep.verification || {};
+      document.getElementById('kpiRecords').textContent = `${b.unique_items_count ?? 0} (${b.duplicates_removed ?? 0} dups)`;
+      document.getElementById('kpiSkills').textContent = Object.keys(rep.skill_results || {}).length;
+      document.getElementById('kpiScore').textContent = `${v.score ?? 0}/100`;
+      document.getElementById('kpiScore').title = `${v.scope || ''} This is not a confidence estimate.`;
+      document.getElementById('kpiCitations').textContent = `${v.valid_citations_count ?? 0}/${v.total_citations_checked ?? 0}`;
+      document.getElementById('kpiCost').textContent = `${rep.total_tokens ?? 0} tok / $${(rep.total_cost_usd ?? 0).toFixed(5)}`;
+
+      document.getElementById('execSummaryText').textContent = [
+        rep.executive_summary || '-',
+        `Verification scope: ${v.scope || 'Not specified'}`,
+        ...(rep.warnings || []).map(w => `Warning: ${w}`),
+        ...(v.unchecked_sections || []).map(w => `Unchecked: ${w}`),
+        ...[...(v.invalid_citations || []), ...(v.metric_errors || []), ...(v.ungrounded_claims || []), ...(v.missing_dimensions || [])].map(w => `Integrity issue: ${w}`)
+      ].join('\n\n');
+
+      const artBar = document.getElementById('artifactLinksBar');
+      const exp = rep.exported_files || {};
+      const artLinks = Object.entries(exp).map(([k, p]) => {
+        const url = toOutputUrl(p);
+        return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[#0f131a] border border-sky-500/40 text-sky-300 hover:bg-sky-500/20 transition">Mở ${esc(k)} ↗</a>`;
+      });
+      if (artLinks.length) {
+        artBar.classList.remove('hidden');
+        artBar.classList.add('flex');
+        artBar.innerHTML = `<span class="text-xs font-semibold text-sky-300 mr-1">File Xuất Ra:</span>` + artLinks.join('');
+      }
+
+      const subTabs = document.getElementById('skillSubTabs');
+      const detailView = document.getElementById('skillDetailView');
+      const skEntries = Object.entries(rep.skill_results || {});
+      subTabs.innerHTML = '';
+      skEntries.forEach(([sid, sk], idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${idx === 0 ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-[#0b0e14] border-[#222a38] text-slate-300'}`;
+        btn.textContent = sk.skill_name;
+        btn.onclick = () => {
+          Array.from(subTabs.children).forEach(c => c.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-[#0b0e14] border-[#222a38] text-slate-300');
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-sky-500/20 border-sky-400 text-sky-200';
+          showSkillDetail(sk);
+        };
+        subTabs.appendChild(btn);
+        if (idx === 0) showSkillDetail(sk);
+      });
+
+      function showSkillDetail(sk) {
+        const artHtml = Object.entries(sk.artifact_files || {}).map(([k, p]) =>
+          `<a href="${esc(toOutputUrl(p))}" target="_blank" rel="noopener noreferrer" class="inline-block px-2.5 py-1 rounded bg-sky-500 text-slate-950 font-semibold text-xs mr-2">Mở ${esc(k)} ↗</a>`
+        ).join('');
+        detailView.innerHTML = `<div class="mb-3 pb-2 border-b border-[#222a38] flex flex-wrap items-center justify-between gap-2"><div><span class="text-xs uppercase text-sky-400 font-semibold">${esc(sk.category)}</span><h4 class="text-base font-bold text-slate-100">${esc(sk.skill_name)}</h4><p class="text-xs text-slate-400">${esc(sk.summary)}</p></div><div>${artHtml}</div></div><div class="font-mono text-xs leading-relaxed whitespace-pre-wrap">${esc(sk.markdown_content)}</div>`;
+      }
+
+      chartInstances.forEach(c => c.destroy());
+      chartInstances = [];
+      const chartBox = document.getElementById('chartsContainer');
+      const chartSk = (rep.skill_results || {}).chart_power;
+      if (chartSk && chartSk.chart_specs && chartSk.chart_specs.length) {
+        chartBox.innerHTML = '';
+        chartSk.chart_specs.forEach((sp, i) => {
+          const card = document.createElement('div');
+          card.className = 'bg-[#0b0e14] border border-[#222a38] rounded-xl p-3.5';
+          card.innerHTML = `<h5 class="text-xs font-semibold text-slate-200 mb-2">${esc(sp.title)}</h5><canvas id="wb_chart_${i}" height="210"></canvas>`;
+          chartBox.appendChild(card);
+          const inst = new Chart(document.getElementById(`wb_chart_${i}`), {
+            type: sp.type,
+            data: { labels: sp.labels, datasets: sp.datasets },
+            options: { responsive: true, plugins: { legend: { labels: { color: '#cbd5e1' } } } }
+          });
+          chartInstances.push(inst);
+        });
+      }
+
+      const stBody = document.getElementById('statsTableBody');
+      const numStats = Object.values(b.numeric_stats || {});
+      stBody.innerHTML = numStats.map(s =>
+        `<tr><td class="py-2 px-3 font-mono text-sky-300">${esc(s.field_name)}</td><td class="py-2 px-3">${s.count}</td><td class="py-2 px-3">${s.min}</td><td class="py-2 px-3 font-semibold">${s.median}</td><td class="py-2 px-3">${s.mean}</td><td class="py-2 px-3">${s.max}</td><td class="py-2 px-3">${s.p25} – ${s.p75}</td></tr>`
+      ).join('') || '<tr><td colspan="7" class="py-3 px-3 text-slate-500">Không phát hiện cột số.</td></tr>';
+
+      document.getElementById('trendsList').innerHTML = (rep.trends || []).map(t => {
+        const cites = (t.evidence || []).map(e => `<a href="${esc(safeSourceUrl(e.source_url))}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:underline">[Item #${e.item_index}]</a>`).join(' ');
+        return `<div class="bg-[#0b0e14] border border-[#222a38] rounded-lg p-3"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-100">${esc(t.title)}</span><span class="text-[11px] px-2 py-0.5 rounded bg-sky-500/10 text-sky-300">${esc(t.category)} • ${esc(t.impact_level)}</span></div><p class="text-xs text-slate-300 mt-1">${esc(t.description)}</p><div class="text-[11px] text-slate-400 mt-1.5">Stats: <code>${esc(t.metric_support || '-')}</code> | Evidence: ${cites}</div></div>`;
+      }).join('');
+
+      document.getElementById('gapsList').innerHTML = (rep.gap_matrix || []).map(g =>
+        `<div class="bg-[#0b0e14] border border-[#222a38] rounded-lg p-3 text-xs"><div class="font-semibold text-slate-100">${esc(g.dimension)} <span class="text-sky-400">(${esc(g.gap_severity)})</span></div><div class="text-slate-400 mt-1"><strong>Market:</strong> ${esc(g.market_or_scraped_state)} | <strong>Project:</strong> ${esc(g.reference_project_state)}</div></div>`
+      ).join('');
+
+      document.getElementById('actionsList').innerHTML = (rep.action_items || []).map(a => {
+        const cites = (a.evidence || []).map(e => `<a href="${esc(safeSourceUrl(e.source_url))}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:underline">[Item #${e.item_index}]</a>`).join(' ');
+        return `<div class="bg-[#0b0e14] border border-[#222a38] rounded-lg p-3 text-xs"><div class="flex items-center justify-between"><span class="font-bold text-slate-100">[${esc(a.priority)}] ${esc(a.title)}</span><code class="text-sky-300">${esc(a.target_module_or_area || 'General')}</code></div><p class="text-slate-300 mt-1">${esc(a.proposed_action)}</p><div class="text-slate-400 mt-1">Impact: ${esc(a.expected_impact)} | Evidence: ${cites}</div></div>`;
+      }).join('');
+
+      renderEnrichedItems(rep.enriched_items || []);
+      document.getElementById('rawJsonPre').textContent = JSON.stringify(rep, null, 2);
+    }
+
+    function renderEnrichedItems(items, filter = '') {
+      const wrap = document.getElementById('itemsTableWrap');
+      const term = filter.toLowerCase();
+      const list = items.filter(it => !term || JSON.stringify(it).toLowerCase().includes(term));
+      wrap.innerHTML = list.map(it => {
+        const m = it._meta || {};
+        const an = it._analysis || {};
+        const title = it.name || it.title || `Item #${m.item_index}`;
+        return `<div class="bg-[#0b0e14] border border-[#222a38] rounded-lg p-3 text-xs flex flex-col gap-1"><div class="flex items-center justify-between"><strong>#${m.item_index} ${esc(title)}</strong><div class="flex items-center gap-1.5"><span class="px-2 py-0.5 rounded bg-sky-500/10 text-sky-300">${esc(an.category || 'record')}</span><span class="px-2 py-0.5 rounded bg-[#151b24] text-slate-300">${esc(an.sentiment || 'neutral')}</span><a href="${esc(safeSourceUrl(m.source_url))}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:underline">Source URL ↗</a></div></div><div class="text-slate-400 font-mono text-[11px] truncate">hash=${esc(m.content_hash)} | method=${esc(m.extraction_method)} | url=${esc(m.source_url)}</div></div>`;
+      }).join('') || '<div class="text-xs text-slate-500">Không có bản ghi khớp bộ lọc.</div>';
+    }
+
+    document.getElementById('itemSearchInput').oninput = e => {
+      if (currentReport) renderEnrichedItems(currentReport.enriched_items || [], e.target.value);
+    };
+
+    // Job History Switcher
+    async function refreshJobHistory() {
+      const res = await fetch('/api/jobs');
+      const d = await res.json();
+      const sel = document.getElementById('jobHistorySelect');
+      const jobs = d.jobs || [];
+      sel.innerHTML = `<option value="">Lịch sử Task (${jobs.length})</option>` + jobs.map(j =>
+        `<option value="${esc(j.job_id)}">${esc(j.job_id)} [${esc(j.status)}] (${j.progress_pct}%)</option>`
+      ).join('');
+    }
+
+    document.getElementById('jobHistorySelect').onchange = async (e) => {
+      const jid = e.target.value;
+      if (!jid) return;
+      const res = await fetch(`/api/jobs/${jid}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      allEvents = data.events || [];
+      renderLogs();
+      setProgress(data.progress_pct || 0);
+      renderSteps(data.steps || []);
+      if (data.report) renderReport(data.report);
+    };
+
+    // Submit Job
+    document.getElementById('analystForm').onsubmit = async e => {
+      e.preventDefault();
+      allEvents = [];
+      renderLogs();
+      resetSteps();
+
+      const dataSources = document.getElementById('dataSources').value.split('\n').map(x => x.trim()).filter(Boolean);
+      if (!dataSources.length && !configuredScrapeTasks.length) {
+        alert('Vui lòng chọn ít nhất 1 nguồn Input: Outputs của scraper_agent, "+ Config Cào Data", hoặc tải file từ trình duyệt.');
+        return;
+      }
+
+      const exportFormats = Array.from(document.querySelectorAll('.fmt-cb:checked')).map(cb => cb.value);
+
+      const statusText = document.getElementById('statusText');
+      const statusDot = document.getElementById('statusDot');
+      statusText.textContent = 'RUNNING';
+      statusDot.className = 'w-1.5 h-1.5 rounded-full bg-sky-400 animate-ping';
+      document.getElementById('runBtn').disabled = true;
+
+      const payload = {
+        data_sources: dataSources,
+        scrape_tasks: configuredScrapeTasks,
+        urls: [],
+        goal: document.getElementById('goal').value.trim(),
+        skills: Array.from(selectedSkills),
+        export_formats: exportFormats.length ? exportFormats : ['json', 'markdown', 'html'],
+        mode: currentMode,
+        reference_project_path: document.getElementById('refProjectPath').value.trim() || null,
+        llm_model: getSelectedLlmModel()
+      };
+
+      const res = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.detail || 'Failed to start job');
+        document.getElementById('runBtn').disabled = false;
+        return;
+      }
+      const { job_id } = await res.json();
+      refreshJobHistory();
+
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const ws = new WebSocket(`${proto}://${location.host}/ws/jobs/${job_id}`);
+      ws.onmessage = msg => {
+        const data = JSON.parse(msg.data);
+        if (data.progress_pct != null) setProgress(data.progress_pct);
+        if (data.steps) renderSteps(data.steps);
+        if (data.type === 'event' && data.event) {
+          appendLog(data.event);
+        } else if (data.type === 'completed' && data.report) {
+          setProgress(100);
+          statusText.textContent = 'COMPLETED';
+          statusDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+          document.getElementById('runBtn').disabled = false;
+          renderReport(data.report);
+          refreshJobHistory();
+        } else if (data.type === 'failed') {
+          statusText.textContent = 'FAILED';
+          statusDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+          document.getElementById('runBtn').disabled = false;
+          refreshJobHistory();
+        }
+      };
+    };
+
+    loadDefaults();
+  </script>
+</body>
+
+</html>

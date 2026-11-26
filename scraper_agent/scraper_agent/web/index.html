@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Web Browser Scraping Agent</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-canvas: #090b10;
+      --bg-surface: #0f131a;
+      --bg-elevated: #151b24;
+      --bg-input: #0b0e14;
+      --border-hairline: #222a38;
+      --border-focus: #38bdf8;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .surface {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .input-field {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+    }
+
+    .input-field:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .seg-btn[aria-checked="true"] {
+      background-color: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #7dd3fc;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      color: #f1f5f9;
+      border-bottom: 2px solid #38bdf8;
+    }
+
+    .listbox-menu {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #293244;
+      border-radius: 9999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b4760;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col">
+  <!-- Top Bar -->
+  <header class="border-b border-[#222a38] bg-[#0c1017]/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div
+          class="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center shrink-0 text-sky-400">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-slate-100 truncate">Web Scraper Agent</h1>
+          <p class="text-[11px] text-slate-400 truncate hidden sm:block">Playwright Browser Automation • HITL Auth •
+            Hybrid Extraction</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <span id="keyBadge"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-[#151b24] border border-[#222a38] text-slate-300">
+          <span id="keyDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+          <span id="keyText">Checking config...</span>
+        </span>
+        <span id="statusBadge"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#151b24] border border-[#222a38] text-slate-300">
+          <span id="statusDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+          <span id="statusText">IDLE</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workbench -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <!-- Left Control Panel -->
+    <section class="lg:col-span-5 xl:col-span-4 surface rounded-xl p-4 sm:p-5">
+      <form id="crawlForm" class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-100 uppercase tracking-wider">Task Configuration</h2>
+          <button type="button" id="fillDemoBtn" class="text-xs text-sky-400 hover:text-sky-300 font-medium transition">
+            Load Sample URL
+          </button>
+        </div>
+
+        <!-- Target URLs -->
+        <div>
+          <label for="urls" class="block text-xs font-medium text-slate-300 mb-1.5">Target URL(s) <span
+              class="text-slate-500 font-normal">(one per line)</span></label>
+          <textarea id="urls" rows="2" required placeholder="https://books.toscrape.com/"
+            class="input-field w-full rounded-lg px-3 py-2 text-sm resize-y"></textarea>
+        </div>
+
+        <!-- Extraction Mode (Segmented Control) -->
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Extraction Mode</label>
+          <div id="extractModeGroup" role="radiogroup" aria-label="Extraction Mode"
+            class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <button type="button" role="radio" aria-checked="true" data-value="auto"
+              class="seg-btn px-2.5 py-1.5 rounded-lg border border-[#222a38] bg-[#0b0e14] text-xs font-medium text-slate-300 hover:border-slate-600 transition text-center">
+              Auto
+            </button>
+            <button type="button" role="radio" aria-checked="false" data-value="markdown_only"
+              class="seg-btn px-2.5 py-1.5 rounded-lg border border-[#222a38] bg-[#0b0e14] text-xs font-medium text-slate-300 hover:border-slate-600 transition text-center">
+              Markdown
+            </button>
+            <button type="button" role="radio" aria-checked="false" data-value="css"
+              class="seg-btn px-2.5 py-1.5 rounded-lg border border-[#222a38] bg-[#0b0e14] text-xs font-medium text-slate-300 hover:border-slate-600 transition text-center">
+              CSS
+            </button>
+            <button type="button" role="radio" aria-checked="false" data-value="llm"
+              class="seg-btn px-2.5 py-1.5 rounded-lg border border-[#222a38] bg-[#0b0e14] text-xs font-medium text-slate-300 hover:border-slate-600 transition text-center">
+              LLM
+            </button>
+          </div>
+          <p id="modeHint" class="mt-1 text-[11px] text-slate-400">Automatically uses LLM if an API key is set, or falls
+            back to Markdown (0 API key).</p>
+        </div>
+
+        <!-- Extraction Prompt -->
+        <div id="promptBox">
+          <label for="prompt" class="block text-xs font-medium text-slate-300 mb-1.5">Extraction Prompt</label>
+          <textarea id="prompt" rows="2" placeholder="Extract book title, price, rating, and availability"
+            class="input-field w-full rounded-lg px-3 py-2 text-sm resize-y">Extract main content</textarea>
+        </div>
+
+        <!-- CSS Selectors Input (Visible only when mode == css) -->
+        <div id="cssBox" class="hidden">
+          <label for="cssSelectors" class="block text-xs font-medium text-slate-300 mb-1.5">CSS Selectors Spec
+            (JSON)</label>
+          <textarea id="cssSelectors" rows="3"
+            placeholder='{"base_selector": "article.product_pod", "fields": [{"name": "title", "selector": "h3 a", "attribute": "title"}]}'
+            class="input-field w-full rounded-lg px-3 py-2 text-xs font-mono resize-y"></textarea>
+        </div>
+
+        <!-- Core Params Grid -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="maxPages" class="block text-xs font-medium text-slate-300 mb-1">Max Pages</label>
+            <input id="maxPages" type="number" value="3" min="1"
+              class="input-field w-full rounded-lg px-3 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label for="maxItems" class="block text-xs font-medium text-slate-300 mb-1">Max Items</label>
+            <input id="maxItems" type="number" placeholder="Unlimited" min="1"
+              class="input-field w-full rounded-lg px-3 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label for="totalTimeout" class="block text-xs font-medium text-slate-300 mb-1">Total Timeout (s)</label>
+            <input id="totalTimeout" type="number" value="300" min="10"
+              class="input-field w-full rounded-lg px-3 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label for="pageTimeout" class="block text-xs font-medium text-slate-300 mb-1">Page Timeout (ms)</label>
+            <input id="pageTimeout" type="number" value="30000" min="1000"
+              class="input-field w-full rounded-lg px-3 py-1.5 text-sm" />
+          </div>
+        </div>
+
+        <!-- LLM Model -->
+        <div id="llmModelBox">
+          <label for="llmModel" class="block text-xs font-medium text-slate-300 mb-1">LLM Model</label>
+          <select id="llmModel" class="input-field w-full rounded-lg px-3 py-1.5 text-sm font-mono">
+            <option value="">Auto / No API Key</option>
+          </select>
+          <input id="llmModelCustom" type="text" placeholder="Custom model (e.g. gemini/gemini-2.5-pro)"
+            class="input-field w-full rounded-lg px-3 py-1.5 text-sm font-mono mt-1.5 hidden" />
+        </div>
+
+        <!-- Advanced Options Accordion -->
+        <details class="group rounded-lg border border-[#222a38] bg-[#0b0e14]/70">
+          <summary
+            class="flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-300 cursor-pointer select-none">
+            <span>Advanced Options (Pagination, Auth, Multi-User)</span>
+            <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" viewBox="0 0 24 24"
+              fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </summary>
+          <div class="p-3 pt-2 space-y-3 border-t border-[#222a38]">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Custom Accessible Listbox: Pagination Mode -->
+              <div class="relative" data-listbox="paginationMode">
+                <label class="block text-xs font-medium text-slate-300 mb-1">Pagination Mode</label>
+                <input type="hidden" id="paginationMode" value="auto" />
+                <button type="button" aria-haspopup="listbox" aria-expanded="false"
+                  class="listbox-trigger input-field w-full rounded-lg px-3 py-1.5 text-xs text-left flex items-center justify-between gap-2">
+                  <span class="listbox-label truncate">Auto Detect</span>
+                  <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
+                <ul role="listbox"
+                  class="listbox-menu hidden absolute left-0 right-0 mt-1 rounded-lg py-1 z-20 text-xs">
+                  <li role="option" data-value="auto" aria-selected="true"
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Auto Detect</li>
+                  <li role="option" data-value="url_pattern" aria-selected="false"
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">URL Pattern ({page})</li>
+                  <li role="option" data-value="click_selector" aria-selected="false"
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Click Next Selector</li>
+                  <li role="option" data-value="infinite_scroll" aria-selected="false"
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Infinite Scroll</li>
+                  <li role="option" data-value="none" aria-selected="false"
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Single Page</li>
+                </ul>
+              </div>
+
+              <!-- Custom Accessible Listbox: Auth Mode -->
+              <div class="relative" data-listbox="authMode">
+                <label class="block text-xs font-medium text-slate-300 mb-1">Auth Mode</label>
+                <input type="hidden" id="authMode" value="auto" />
+                <button type="button" aria-haspopup="listbox" aria-expanded="false"
+                  class="listbox-trigger input-field w-full rounded-lg px-3 py-1.5 text-xs text-left flex items-center justify-between gap-2">
+                  <span class="listbox-label truncate">Auto (Profile / Ask)</span>
+                  <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
+                <ul role="listbox"
+                  class="listbox-menu hidden absolute left-0 right-0 mt-1 rounded-lg py-1 z-20 text-xs">
+                  <li role="option" data-value="auto" aria-selected="true"
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Auto (Profile / Ask)</li>
+                  <li role="option" data-value="interactive" aria-selected="false"
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Interactive Headful</li>
+                  <li role="option" data-value="credentials" aria-selected="false"
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Credentials</li>
+                  <li role="option" data-value="none" aria-selected="false"
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">None</li>
+                </ul>
+              </div>
+            </div>
+
+            <div id="patternBox" class="hidden">
+              <label for="patternValue" class="block text-xs font-medium text-slate-300 mb-1">URL Pattern / Next
+                Selector</label>
+              <input id="patternValue" type="text" placeholder="https://site.com/page-{page}.html"
+                class="input-field w-full rounded-lg px-3 py-1.5 text-xs" />
+            </div>
+
+            <div>
+              <label for="profileName" class="block text-xs font-medium text-slate-300 mb-1">Profile Name <span
+                  class="text-slate-500 font-normal">(Multi-User)</span></label>
+              <input id="profileName" type="text" placeholder="e.g. user_a (blank = auto by domain)"
+                class="input-field w-full rounded-lg px-3 py-1.5 text-xs" />
+            </div>
+
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input id="headless" type="checkbox" checked
+                class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" />
+              <span>Run Headless (hide browser window)</span>
+            </label>
+          </div>
+        </details>
+
+        <!-- Primary Submit CTA -->
+        <button id="submitBtn" type="submit"
+          class="w-full bg-sky-500 hover:bg-sky-400 active:bg-sky-600 disabled:opacity-50 text-slate-950 font-semibold py-2.5 px-4 rounded-lg text-sm transition flex items-center justify-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          <span>Start Scraping</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- Right Workspace -->
+    <section class="lg:col-span-7 xl:col-span-8 space-y-5">
+      <!-- HITL Auth Alert -->
+      <div id="authPanel" class="hidden rounded-xl border border-amber-500/40 bg-amber-950/25 p-5 space-y-3">
+        <div class="flex items-start gap-3">
+          <div
+            class="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <h3 class="text-sm font-semibold text-amber-300">Authentication Required (HITL Auth Challenge)</h3>
+            <p id="authReason" class="text-xs text-amber-100/90 mt-1 break-all"></p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <input id="authUser" type="text" placeholder="Username / Email"
+            class="input-field rounded-lg px-3 py-2 text-xs" />
+          <input id="authPass" type="password" placeholder="Password"
+            class="input-field rounded-lg px-3 py-2 text-xs" />
+          <input id="authTotp" type="text" placeholder="TOTP Secret (optional)"
+            class="input-field rounded-lg px-3 py-2 text-xs" />
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="resolveAuth('credentials')"
+            class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs transition">Submit
+            Credentials</button>
+          <button type="button" id="requestInteractiveBtn" onclick="resolveAuth('request_interactive')"
+            class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs transition">Open
+            Interactive Browser</button>
+          <button type="button" onclick="resolveAuth('interactive_done')"
+            class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs transition">Done
+            Logging In (Resume)</button>
+          <button type="button" onclick="resolveAuth('use_profile')"
+            class="bg-[#1b2330] hover:bg-[#242e3f] text-slate-200 border border-[#2d3748] px-3.5 py-1.5 rounded-lg text-xs transition">Use
+            Saved Profile</button>
+          <button type="button" onclick="resolveAuth('abort')"
+            class="bg-rose-600/90 hover:bg-rose-500 text-white px-3.5 py-1.5 rounded-lg text-xs transition">Abort
+            Job</button>
+        </div>
+      </div>
+
+      <!-- Telemetry Bar (visible after job starts/completes) -->
+      <div id="telemetryStrip" class="hidden grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div class="surface rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 uppercase tracking-wide">Items</div>
+          <div id="metricItems" class="text-lg font-semibold text-emerald-400 mt-0.5">0</div>
+        </div>
+        <div class="surface rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 uppercase tracking-wide">Pages</div>
+          <div id="metricPages" class="text-lg font-semibold text-slate-100 mt-0.5">0/0</div>
+        </div>
+        <div class="surface rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 uppercase tracking-wide">Duration</div>
+          <div id="metricDuration" class="text-lg font-semibold text-slate-100 mt-0.5">0.0s</div>
+        </div>
+        <div class="surface rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 uppercase tracking-wide">Tokens</div>
+          <div id="metricTokens" class="text-lg font-semibold text-slate-100 mt-0.5">0</div>
+        </div>
+        <div class="surface rounded-xl p-3 col-span-2 sm:col-span-1">
+          <div class="text-[11px] text-slate-400 uppercase tracking-wide">Est. Cost</div>
+          <div id="metricCost" class="text-lg font-semibold text-amber-400 mt-0.5">$0.000</div>
+        </div>
+      </div>
+
+      <!-- Tabbed Console & Results -->
+      <div class="surface rounded-xl overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 border-b border-[#222a38] bg-[#0c1017]">
+          <div role="tablist" class="flex items-center gap-4">
+            <button type="button" role="tab" aria-selected="true" data-tab="console"
+              class="tab-btn py-3 text-xs font-semibold text-slate-400 hover:text-slate-200 transition">Live
+              Console</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="table"
+              class="tab-btn py-3 text-xs font-semibold text-slate-400 hover:text-slate-200 transition">Data
+              Preview</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="json"
+              class="tab-btn py-3 text-xs font-semibold text-slate-400 hover:text-slate-200 transition">Raw
+              JSON</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="pages"
+              class="tab-btn py-3 text-xs font-semibold text-slate-400 hover:text-slate-200 transition">Pages &amp;
+              Artifacts</button>
+          </div>
+          <div id="downloadLinks" class="flex items-center gap-1.5 py-2"></div>
+        </div>
+
+        <!-- Tab: Console -->
+        <div id="panel-console" class="p-4">
+          <div id="logs"
+            class="bg-[#080a0f] border border-[#1d2432] rounded-lg p-3.5 h-[420px] overflow-y-auto font-mono text-xs space-y-1.5 text-slate-300">
+            <div class="text-slate-500">Ready. Enter target URL(s) and parameters on the left to start scraping...</div>
+          </div>
+        </div>
+
+        <!-- Tab: Data Preview -->
+        <div id="panel-table" class="hidden p-4">
+          <div id="tableContainer" class="bg-[#080a0f] border border-[#1d2432] rounded-lg h-[420px] overflow-auto">
+            <div class="p-6 text-xs text-slate-500 text-center">No data yet. Extracted records will appear here.</div>
+          </div>
+        </div>
+
+        <!-- Tab: Raw JSON -->
+        <div id="panel-json" class="hidden p-4">
+          <pre id="dataPreview"
+            class="bg-[#080a0f] border border-[#1d2432] rounded-lg p-3.5 h-[420px] overflow-auto font-mono text-xs text-emerald-300">[]</pre>
+        </div>
+
+        <!-- Tab: Pages & Artifacts -->
+        <div id="panel-pages" class="hidden p-4">
+          <div id="pagesContainer" class="bg-[#080a0f] border border-[#1d2432] rounded-lg h-[420px] overflow-auto">
+            <div class="p-6 text-xs text-slate-500 text-center">No crawled pages yet.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentJobId = null;
+    let currentExtractMode = 'auto';
+
+    // --- Segmented Control (Extraction Mode) ---
+    const modeHints = {
+      auto: 'Automatically uses LLM if an API key is set, or falls back to Markdown (0 API key).',
+      markdown_only: 'Browser crawl + Clean Markdown only. No API key required.',
+      css: 'Direct JSON extraction via CSS Selectors. No API key required.',
+      llm: 'Requires LLM to parse and extract structured data from Prompt.',
+    };
+
+    function setExtractMode(mode) {
+      currentExtractMode = mode;
+      document.querySelectorAll('#extractModeGroup .seg-btn').forEach(btn => {
+        btn.setAttribute('aria-checked', btn.dataset.value === mode ? 'true' : 'false');
+      });
+      document.getElementById('modeHint').textContent = modeHints[mode] || '';
+      const needsLlm = mode === 'auto' || mode === 'llm';
+      document.getElementById('llmModel').disabled = !needsLlm;
+      document.getElementById('cssBox').classList.toggle('hidden', mode !== 'css');
+      document.getElementById('promptBox').classList.toggle('hidden', mode === 'markdown_only' || mode === 'css');
+    }
+
+    document.querySelectorAll('#extractModeGroup .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => setExtractMode(btn.dataset.value));
+    });
+
+    // --- Custom Accessible Listboxes ---
+    document.querySelectorAll('[data-listbox]').forEach(wrapper => {
+      const hiddenInput = wrapper.querySelector('input[type="hidden"]');
+      const trigger = wrapper.querySelector('.listbox-trigger');
+      const labelEl = wrapper.querySelector('.listbox-label');
+      const menu = wrapper.querySelector('[role="listbox"]');
+      const options = Array.from(menu.querySelectorAll('[role="option"]'));
+
+      function closeMenu() {
+        menu.classList.add('hidden');
+        trigger.setAttribute('aria-expanded', 'false');
+      }
+
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = !menu.classList.contains('hidden');
+        document.querySelectorAll('[role="listbox"]').forEach(m => m.classList.add('hidden'));
+        document.querySelectorAll('.listbox-trigger').forEach(t => t.setAttribute('aria-expanded', 'false'));
+        if (!isOpen) {
+          menu.classList.remove('hidden');
+          trigger.setAttribute('aria-expanded', 'true');
+        }
+      });
+
+      options.forEach(opt => {
+        opt.addEventListener('click', () => {
+          hiddenInput.value = opt.dataset.value;
+          labelEl.textContent = opt.textContent;
+          options.forEach(o => o.setAttribute('aria-selected', o === opt ? 'true' : 'false'));
+          closeMenu();
+          if (hiddenInput.id === 'paginationMode') {
+            document.getElementById('patternBox').classList.toggle(
+              'hidden',
+              !['url_pattern', 'click_selector'].includes(hiddenInput.value)
+            );
+          }
+        });
+      });
+    });
+
+    document.addEventListener('click', () => {
+      document.querySelectorAll('[role="listbox"]').forEach(m => m.classList.add('hidden'));
+      document.querySelectorAll('.listbox-trigger').forEach(t => t.setAttribute('aria-expanded', 'false'));
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('[role="listbox"]').forEach(m => m.classList.add('hidden'));
+        document.querySelectorAll('.listbox-trigger').forEach(t => t.setAttribute('aria-expanded', 'false'));
+      }
+    });
+
+    // --- Tabs ---
+    function switchTab(tabName) {
+      document.querySelectorAll('[role="tab"]').forEach(btn => {
+        btn.setAttribute('aria-selected', btn.dataset.tab === tabName ? 'true' : 'false');
+      });
+      ['console', 'table', 'json', 'pages'].forEach(name => {
+        document.getElementById(`panel-${name}`).classList.toggle('hidden', name !== tabName);
+      });
+    }
+
+    document.querySelectorAll('[role="tab"]').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // --- Status Helpers ---
+    function setJobStatus(label, tone = 'neutral') {
+      const dot = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      text.textContent = label;
+      const tones = {
+        neutral: 'bg-slate-400',
+        running: 'bg-sky-400 animate-pulse',
+        auth: 'bg-amber-400 animate-pulse',
+        success: 'bg-emerald-400',
+        error: 'bg-rose-400',
+      };
+      dot.className = `w-1.5 h-1.5 rounded-full ${tones[tone] || tones.neutral}`;
+    }
+
+    function appendLog(msg, color = 'text-slate-300') {
+      const logs = document.getElementById('logs');
+      const div = document.createElement('div');
+      div.className = color;
+      div.textContent = msg;
+      logs.appendChild(div);
+      logs.scrollTop = logs.scrollHeight;
+    }
+
+    // --- Demo Fill ---
+    document.getElementById('fillDemoBtn').addEventListener('click', () => {
+      document.getElementById('urls').value = 'https://books.toscrape.com/';
+      document.getElementById('prompt').value = 'Extract book title, price, rating, and availability';
+      document.getElementById('maxPages').value = '2';
+    });
+
+    // --- Load Server Defaults ---
+    async function loadDefaults() {
+      try {
+        const res = await fetch('/api/config/defaults');
+        if (!res.ok) return;
+        const cfg = await res.json();
+        setExtractMode(cfg.default_extract_mode || 'auto');
+        const modelSelect = document.getElementById('llmModel');
+        const customInput = document.getElementById('llmModelCustom');
+        const models = cfg.available_models || [];
+        if (cfg.has_llm_key && models.length) {
+          modelSelect.innerHTML = models.map(m =>
+            `<option value="${m}" ${m === cfg.default_model ? 'selected' : ''}>${m}${m === cfg.default_model ? ' (Default)' : ''}</option>`
+          ).join('') + '<option value="__custom__">+ Custom model...</option>';
+        } else {
+          modelSelect.innerHTML = '<option value="">0 API Key (Markdown / CSS Mode)</option><option value="__custom__">+ Custom model...</option>';
+        }
+        modelSelect.onchange = () => {
+          customInput.classList.toggle('hidden', modelSelect.value !== '__custom__');
+        };
+
+        const keyDot = document.getElementById('keyDot');
+        const keyText = document.getElementById('keyText');
+        if (cfg.has_llm_key) {
+          keyDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+          keyText.textContent = `LLM Ready (${cfg.default_model})`;
+        } else {
+          keyDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+          keyText.textContent = '0 API Key (Markdown Mode)';
+        }
+      } catch (_) { }
+    }
+    loadDefaults();
+
+    // --- Submit Crawl Job ---
+    document.getElementById('crawlForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      document.getElementById('logs').innerHTML = '';
+      document.getElementById('authPanel').classList.add('hidden');
+      document.getElementById('downloadLinks').innerHTML = '';
+      switchTab('console');
+
+      const urls = document.getElementById('urls').value.split('\n').map(s => s.trim()).filter(Boolean);
+      const pagMode = document.getElementById('paginationMode').value;
+      const patternVal = document.getElementById('patternValue').value.trim();
+      const maxItemsVal = document.getElementById('maxItems').value;
+      const profileVal = document.getElementById('profileName').value.trim();
+
+      let parsedCss = null;
+      if (currentExtractMode === 'css') {
+        const rawCss = document.getElementById('cssSelectors').value.trim();
+        if (rawCss) {
+          try {
+            parsedCss = JSON.parse(rawCss);
+          } catch (err) {
+            appendLog(`Invalid CSS JSON: ${err.message}`, 'text-rose-400');
+            return;
+          }
+        }
+      }
+
+      const payload = {
+        urls,
+        auth: {
+          mode: document.getElementById('authMode').value,
+          profile_name: profileVal || null,
+        },
+        pagination: {
+          mode: pagMode,
+          url_pattern: pagMode === 'url_pattern' ? patternVal : null,
+          next_button_selector: pagMode === 'click_selector' ? patternVal : null,
+        },
+        params: {
+          max_pages: parseInt(document.getElementById('maxPages').value, 10),
+          max_items: maxItemsVal ? parseInt(maxItemsVal, 10) : null,
+          total_timeout_s: parseInt(document.getElementById('totalTimeout').value, 10),
+          page_timeout_ms: parseInt(document.getElementById('pageTimeout').value, 10),
+          headless: document.getElementById('headless').checked,
+        },
+        extraction: {
+          mode: currentExtractMode,
+          prompt: document.getElementById('prompt').value.trim() || 'Extract main content',
+          css_selectors: parsedCss,
+          llm_model: (document.getElementById('llmModel').value === '__custom__'
+            ? document.getElementById('llmModelCustom').value.trim()
+            : document.getElementById('llmModel').value.trim()) || null,
+        },
+        export_formats: ['json', 'csv', 'markdown', 'html'],
+      };
+
+      const res = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      currentJobId = data.job_id;
+      setJobStatus('RUNNING', 'running');
+      document.getElementById('telemetryStrip').classList.remove('hidden');
+      appendLog(`[started] Created job ${currentJobId}`, 'text-sky-400');
+
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${location.host}/ws/jobs/${currentJobId}`);
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        if (msg.type === 'event') {
+          const ev = msg.event;
+          const color = ev.event_type === 'page_error' || ev.event_type === 'failed'
+            ? 'text-rose-400'
+            : ev.event_type === 'page_scraped'
+              ? 'text-emerald-400'
+              : 'text-slate-300';
+          appendLog(`[${ev.event_type}] ${ev.message}`, color);
+        } else if (msg.type === 'auth_challenge') {
+          setJobStatus('PAUSED_AUTH', 'auth');
+          document.getElementById('authReason').textContent = `${msg.challenge.challenge_type}: ${msg.challenge.reason} (${msg.challenge.url})`;
+          document.getElementById('requestInteractiveBtn').classList.toggle('hidden', !!msg.challenge.is_headful);
+          document.getElementById('authPanel').classList.remove('hidden');
+        } else if (msg.type === 'completed') {
+          renderReport(msg.report);
+        }
+      };
+    });
+
+    async function resolveAuth(action) {
+      if (!currentJobId) return;
+      const body = {
+        action,
+        username: document.getElementById('authUser').value || null,
+        password: document.getElementById('authPass').value || null,
+        totp_secret: document.getElementById('authTotp').value || null,
+        save_session: true,
+      };
+      await fetch(`/api/jobs/${currentJobId}/auth/resume`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      document.getElementById('authPanel').classList.add('hidden');
+      setJobStatus('RUNNING', 'running');
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderReport(report) {
+      const ok = report.status === 'completed';
+      setJobStatus(report.status.toUpperCase(), ok ? 'success' : 'error');
+
+      const t = report.telemetry;
+      document.getElementById('telemetryStrip').classList.remove('hidden');
+      document.getElementById('metricItems').textContent = report.items.length;
+      document.getElementById('metricPages').textContent = `${t.pages_succeeded}/${t.pages_requested}`;
+      document.getElementById('metricDuration').textContent = `${t.total_duration_s.toFixed(2)}s`;
+      document.getElementById('metricTokens').textContent = t.total_tokens.toLocaleString();
+      document.getElementById('metricCost').textContent = `$${t.total_cost_usd.toFixed(5)}`;
+
+      // Export links
+      const links = document.getElementById('downloadLinks');
+      links.innerHTML = '';
+      for (const fmt of Object.keys(report.exported_files || {})) {
+        const filename = fmt === 'json' ? 'data.json' : fmt === 'csv' ? 'data.csv' : fmt === 'markdown' ? 'report.md' : 'report.html';
+        const a = document.createElement('a');
+        a.href = `/outputs/${report.job_id}/${filename}`;
+        a.target = '_blank';
+        a.className = 'bg-[#151b24] hover:bg-[#1e2634] border border-[#222a38] px-2.5 py-1 rounded text-[11px] font-medium text-sky-300 transition';
+        a.textContent = fmt.toUpperCase();
+        links.appendChild(a);
+      }
+
+      // Raw JSON
+      document.getElementById('dataPreview').textContent = JSON.stringify(report.items, null, 2);
+
+      // Data Table
+      const tableBox = document.getElementById('tableContainer');
+      if (!report.items.length) {
+        tableBox.innerHTML = '<div class="p-6 text-xs text-slate-500 text-center">No records extracted.</div>';
+      } else {
+        const cols = Array.from(new Set(report.items.flatMap(r => Object.keys(r))));
+        const thead = cols.map(c => `<th class="px-3 py-2 text-left text-[11px] font-semibold text-slate-300 uppercase tracking-wider border-b border-[#222a38] bg-[#111620] sticky top-0">${escapeHtml(c)}</th>`).join('');
+        const tbody = report.items.slice(0, 50).map(row => {
+          const tds = cols.map(c => {
+            const v = typeof row[c] === 'object' && row[c] !== null ? JSON.stringify(row[c]) : row[c];
+            return `<td class="px-3 py-2 text-xs text-slate-300 border-b border-[#1b2230] max-w-xs truncate" title="${escapeHtml(v)}">${escapeHtml(v)}</td>`;
+          }).join('');
+          return `<tr class="hover:bg-[#141a24]">${tds}</tr>`;
+        }).join('');
+        tableBox.innerHTML = `<table class="w-full border-collapse"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>`;
+      }
+
+      // Pages & Artifacts
+      const pagesBox = document.getElementById('pagesContainer');
+      const pRows = (report.pages || []).map(p => {
+        const st = p.success
+          ? `<span class="text-emerald-400 font-medium">OK (${p.status_code || 200})</span>`
+          : `<span class="text-rose-400 font-medium">FAIL</span>`;
+        const shot = p.screenshot_path
+          ? `<a href="/outputs/${report.job_id}/screenshots/page_${p.page_index}.png" target="_blank" class="text-sky-400 hover:underline">Screenshot</a>`
+          : '-';
+        return `<tr class="hover:bg-[#141a24]">
+          <td class="px-3 py-2 text-xs text-slate-400 border-b border-[#1b2230]">${p.page_index}</td>
+          <td class="px-3 py-2 text-xs text-slate-200 border-b border-[#1b2230] max-w-xs truncate">${escapeHtml(p.url)}</td>
+          <td class="px-3 py-2 text-xs border-b border-[#1b2230]">${st}</td>
+          <td class="px-3 py-2 text-xs text-slate-300 border-b border-[#1b2230]">${escapeHtml(p.extraction_method)}</td>
+          <td class="px-3 py-2 text-xs text-slate-300 border-b border-[#1b2230]">${p.items_count}</td>
+          <td class="px-3 py-2 text-xs text-slate-400 border-b border-[#1b2230]">${p.duration_s.toFixed(2)}s</td>
+          <td class="px-3 py-2 text-xs border-b border-[#1b2230]">${shot}</td>
+        </tr>`;
+      }).join('');
+      pagesBox.innerHTML = `<table class="w-full border-collapse">
+        <thead><tr>
+          <th class="px-3 py-2 text-left text-[11px] text-slate-400 border-b border-[#222a38] bg-[#111620]">#</th>
+          <th class="px-3 py-2 text-left text-[11px] text-slate-400 border-b border-[#222a38] bg-[#111620]">URL</th>
+          <th class="px-3 py-2 text-left text-[11px] text-slate-400 border-b border-[#222a38] bg-[#111620]">Status</th>
+          <th class="px-3 py-2 text-left text-[11px] text-slate-400 border-b border-[#222a38] bg-[#111620]">Method</th>
+          <th class="px-3 py-2 text-left text-[11px] text-slate-400 border-b border-[#222a38] bg-[#111620]">Items</th>
+          <th class="px-3 py-2 text-left text-[11px] text-slate-400 border-b border-[#222a38] bg-[#111620]">Time</th>
+          <th class="px-3 py-2 text-left text-[11px] text-slate-400 border-b border-[#222a38] bg-[#111620]">Artifact</th>
+        </tr></thead>
+        <tbody>${pRows}</tbody>
+      </table>`;
+
+      if (report.items.length) {
+        switchTab('table');
+      }
+    }
+  </script>
+</body>
+
+</html>

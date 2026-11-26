@@ -1,0 +1,11 @@
+{
+  "name": "analyst-agent-cli",
+  "version": "0.1.0",
+  "description": "NPX wrapper for the Python AI Multi-Skill Data Analyst Agent (analyst-agent)",
+  "bin": {
+    "analyst-agent-npx": "./index.js"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}

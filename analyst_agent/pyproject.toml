@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "analyst-agent"
+version = "0.1.0"
+description = "Autonomous Multi-Agent Data Refinery, Trend Analyst, Reference Project Comparator & Grounded Verifier"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "litellm>=1.45.0",
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.2.0",
+    "typer>=0.12.0",
+    "rich>=13.7.0",
+    "fastapi>=0.111.0",
+    "uvicorn[standard]>=0.30.0",
+    "httpx>=0.27.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.0",
+    "pytest-asyncio>=0.23.7",
+]
+
+[project.scripts]
+analyst-agent = "analyst_agent.cli:app"
+analyst-agent-mcp = "analyst_agent.mcp_server:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["analyst_agent*"]
+
+[tool.setuptools.package-data]
+analyst_agent = ["web/*.html"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
