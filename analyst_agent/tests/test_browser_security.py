@@ -68,3 +68,96 @@ async def test_generated_artifacts_render_untrusted_text_without_execution(tmp_p
                 await page.close()
         finally:
             await browser.close()
+
+
+@pytest.mark.asyncio
+async def test_scrape_task_sso_preset_and_sign_in_resume():
+    html = (Path(__file__).parents[1] / 'analyst_agent' / 'web' / 'index.html').read_text()
+    payloads, resolutions, errors = [], [], []
+    async with playwright.async_playwright() as manager:
+        browser = await manager.chromium.launch(headless=True)
+        try:
+            page = await browser.new_page()
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            await page.add_init_script("""window.WebSocket = class {
+                constructor() { window.__socket = this; }
+                close() {}
+                emit(data) { this.onmessage({data: JSON.stringify(data)}); }
+            };""")
+            async def route(request):
+                url = request.request.url
+                if url == 'http://127.0.0.1/workbench':
+                    await request.fulfill(body=html, content_type='text/html')
+                elif url.endswith('/api/config/defaults'):
+                    await request.fulfill(json={'has_llm_key': False, 'skills': [], 'available_models': []})
+                elif url.endswith('/api/jobs'):
+                    if request.request.method == 'POST':
+                        payloads.append(request.request.post_data_json)
+                        await request.fulfill(json={'job_id': 'sso_test', 'status': 'pending'})
+                    else:
+                        await request.fulfill(json={'jobs': []})
+                elif url.endswith('/auth/resume'):
+                    resolutions.append(request.request.post_data_json)
+                    # Re-prompt before the previous response arrives. It must stay visible.
+                    reason = 'Sign in' if request.request.post_data_json['action'] == 'approve_origin' else 'Complete 2FA'
+                    await page.evaluate("reason => window.__socket.emit({type:'auth_challenge', challenge:{reason,is_headful:true}})", reason)
+                    await request.fulfill(json={'status': 'resumed'})
+                else:
+                    await request.fulfill(body='', content_type='application/javascript')
+            await page.route('**/*', route)
+            await page.goto('http://127.0.0.1/workbench')
+            await page.add_style_tag(content='.hidden {display:none} [hidden] {display:none}')
+            await page.locator('#addScrapeTaskBtn').evaluate('el => el.click()')
+            await page.locator('#stUrls').fill('https://console.firebase.google.com/project/test/crashlytics')
+            await page.locator('#stGoogleSsoBtn').click()
+            assert await page.locator('#stAuthMode').input_value() == 'interactive'
+            assert not await page.locator('#stHeadless').is_checked()
+            await page.locator('#saveScrapeTaskBtn').click()
+            await page.locator('#analystForm').evaluate('form => form.requestSubmit()')
+            await page.wait_for_function('window.__socket !== undefined')
+            task = payloads[0]['scrape_tasks'][0]
+            assert 'https://accounts.google.com' in task['auth_allowed_origins']
+            assert task['auth_mode'] == 'interactive' and task['headless'] is False
+            await page.evaluate("window.__socket.emit({type:'auth_challenge',challenge:{challenge_type:'access_denied',reason:'Firebase project access denied'}})")
+            assert await page.locator('#scrapeAuthSwitchBtn').is_visible()
+            assert not await page.locator('#scrapeAuthProfileBtn').is_visible()
+            await page.locator('#scrapeAuthSwitchBtn').click()
+            await page.wait_for_function("!document.getElementById('scrapeAuthSwitchBtn').disabled")
+            assert resolutions[-1]['action'] == 'switch_account'
+            await page.evaluate("""window.__socket.emit({type:'auth_challenge',challenge:{
+                challenge_type:'origin_approval',reason:'Review APIs',url:'https://accounts.google.com:443',is_headful:true,
+                requested_origins:['https://accounts.google.com:443','https://firebase.clients6.google.com:443'],
+                domain:'chosen',source_origin:'https://console.firebase.google.com:443',origin_purpose:'api'
+            }})""")
+            assert await page.locator('#scrapeAuthApproveBtn').is_visible()
+            assert not await page.locator('#scrapeAuthDoneBtn').is_visible()
+            assert 'https://firebase.clients6.google.com:443' in await page.locator('#scrapeAuthReason').inner_text()
+            assert not await page.locator('#scrapeRememberOrigins').is_checked()
+            await page.locator('#scrapeRememberOrigins').check()
+            await page.locator('#scrapeAuthApproveBtn').click()
+            await page.wait_for_function("!document.getElementById('scrapeAuthDoneBtn').disabled")
+            assert resolutions[-1] == {'action': 'approve_origin', 'save_session': True, 'remember_origins': True}
+            assert await page.locator('#scrapeAuthPanel').is_visible()
+            assert await page.locator('#scrapeAuthDoneBtn').is_visible()
+            assert not await page.locator('#scrapeAuthApproveBtn').is_visible()
+            await page.evaluate("""window.__socket.emit({type:'auth_challenge',challenge:{
+                reason:'Sign in to continue',url:'https://accounts.google.com/signin',is_headful:true
+            }})""")
+            assert await page.locator('#scrapeAuthPanel').is_visible()
+            assert not await page.locator('#scrapeAuthOpenBtn').is_visible()
+            await page.locator('#scrapeAuthDoneBtn').click()
+            await page.wait_for_function("!document.getElementById('scrapeAuthDoneBtn').disabled")
+            assert resolutions[-1] == {'action': 'interactive_done', 'save_session': True}
+            assert await page.locator('#scrapeAuthPanel').is_visible()
+            assert 'Complete 2FA' in await page.locator('#scrapeAuthReason').inner_text()
+            await page.evaluate("window.__socket.emit({type:'auth_resumed'})")
+            assert not await page.locator('#scrapeAuthPanel').is_visible()
+            assert await page.locator('#statusText').inner_text() == 'RUNNING'
+            await page.evaluate("window.__socket.emit({type:'completed',status:'failed',report:null,error:'Unapproved origin: https://other.example'})")
+            assert await page.locator('#statusText').inner_text() == 'FAILED'
+            assert not await page.locator('#runBtn').is_disabled()
+            assert not await page.locator('#scrapeAuthPanel').is_visible()
+            assert 'Unapproved origin' in await page.locator('#logConsole').inner_text()
+            assert errors == []
+        finally:
+            await browser.close()

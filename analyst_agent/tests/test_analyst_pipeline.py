@@ -152,7 +152,7 @@ async def test_standalone_zero_api_key_pipeline(monkeypatch, tmp_path: Path):
     report = await agent.run(req, analysis_id="test_standalone_01")
 
     assert report.status == "completed_with_warnings"
-    assert any("No LLM API key" in w for w in report.warnings)
+    assert any("No AI connection" in w for w in report.warnings)
     assert report.effective_mode == "deterministic_only"
     assert report.verification.passed is True
     assert report.verification.score == 100.0
@@ -397,9 +397,10 @@ async def test_all_12_skills_and_custom_skill_on_same_datasource(tmp_path: Path)
     )
     report = await agent.run(req, analysis_id="test_multi_skill_13")
 
-    assert report.status == "completed"
+    assert report.status == "completed_with_warnings"
+    assert report.skill_results["pricing_psychologist"].applicability == "requires_input"
     # All 12 built-in skills + 1 custom skill executed on the same data source!
-    assert len(report.skill_results) == 13
+    assert len(report.skill_results) == len(all_12_ids) + 1
     assert "pricing_psychologist" in report.skill_results
     assert len(report.skill_results["chart_power"].chart_specs) >= 3
 
@@ -442,7 +443,7 @@ async def test_web_ui_and_api_endpoints(tmp_path: Path, monkeypatch):
 
     html_resp = await api.web_ui()
     assert html_resp.status_code == 200
-    assert "AI Data Analyst &amp; Multi-Skill Processing Workbench" in html_resp.body.decode("utf-8")
+    assert "<title>Data Analyst Workbench</title>" in html_resp.body.decode("utf-8")
 
     defaults = await api.config_defaults()
     assert len(defaults["skills"]) >= 12

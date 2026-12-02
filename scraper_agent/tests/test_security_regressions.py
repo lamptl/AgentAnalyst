@@ -27,7 +27,7 @@ from scraper_agent.extractor.validation import validate_records
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(_env_file=None, data_dir=tmp_path / 'state', output_dir=tmp_path / 'outputs')
+    return Settings(_env_file=None, data_dir=tmp_path / 'state', output_dir=tmp_path / 'outputs', origin_approval='ask', auto_resume_auth=False)
 
 
 def request(**changes):
@@ -50,7 +50,10 @@ class FakePage:
     async def content(self): return self.browser.html
     async def wait_for_load_state(self, *args, **kwargs): pass
     async def wait_for_timeout(self, *args, **kwargs): pass
-    def locator(self, *args): return SimpleNamespace(count=AsyncMock(return_value=0))
+    def locator(self, *args):
+        from bs4 import BeautifulSoup
+        text = BeautifulSoup(self.browser.html, 'lxml').get_text(' ', strip=True)
+        return SimpleNamespace(count=AsyncMock(return_value=0), inner_text=AsyncMock(return_value=text))
 
 
 class FakeBrowser:
@@ -69,6 +72,15 @@ class FakeBrowser:
     async def start(self, storage_state=None, **kwargs): self.loaded = storage_state
     async def new_page(self): return self.page
     async def goto(self, page, url, **kwargs): return await page.goto(url, **kwargs)
+    async def restore_session(self, state, url):
+        self.loaded = state
+        await self.page.goto(url)
+        return self.page
+    async def reopen_headful(self, url):
+        self.is_headless = False
+        await self.page.goto(url)
+        return self.page
+    def check_navigation(self): pass
     async def close(self): pass
 
 
@@ -158,6 +170,101 @@ class FakeLLM:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize('mode', [ExtractionMode.LLM, ExtractionMode.MARKDOWN_ONLY, ExtractionMode.CSS])
+async def test_firebase_denial_is_never_extracted_as_a_record(settings, fake_browser, mode):
+    monkey_html = '<html><h1>The project does not exist or you do not have permission to list apps in the project</h1><p>Try switching accounts or go back to the homepage</p></html>'
+    original_html = fake_browser.html
+    fake_browser.html = monkey_html
+    llm = FakeLLM()
+    try:
+        report = await CrawlOrchestrator(settings=settings, llm_extractor=llm).run(request(
+            urls=['https://console.firebase.google.com/project/test/crashlytics'],
+            extraction=ExtractionConfig(mode=mode),
+        ))
+    finally:
+        fake_browser.html = original_html
+    assert report.status == JobStatus.FAILED
+    assert not report.items
+    assert llm.extract_calls == 0
+    assert any('current account lacks permission' in error for error in report.errors), report.errors
+    assert not report.pages[0].success
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('mode', [ExtractionMode.AUTO, ExtractionMode.LLM])
+async def test_model_404_preserves_content_only_in_auto_mode(settings, fake_browser, mode):
+    from scraper_agent.extractor.llm_extractor import LLMModelUnavailableError
+    class MissingModel(FakeLLM):
+        async def infer_schema(self, prompt):
+            raise LLMModelUnavailableError('Model unavailable (HTTP 404 Not Found).')
+    llm = MissingModel()
+    events = []
+    async def emit(event): events.append(event)
+    report = await CrawlOrchestrator(settings=settings, llm_extractor=llm, event_callback=emit).run(
+        request(extraction=ExtractionConfig(mode=mode)))
+    assert llm.extract_calls == 0
+    if mode == ExtractionMode.AUTO:
+        assert report.status == JobStatus.PARTIAL
+        assert 'PRIVATE_ACCOUNT_A' in report.items[0]['markdown']
+        assert report.items[0]['_meta']['extraction_method'] == 'markdown_only'
+        assert any(event.event_type == 'warning' and 'AUTO switched to markdown_only' in event.message for event in events)
+    else:
+        assert report.status == JobStatus.FAILED
+        assert not report.items
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('contract', ['selectors', 'schema'])
+async def test_auto_model_404_preserves_explicit_extraction_contract(settings, fake_browser, contract):
+    from scraper_agent.extractor.llm_extractor import LLMModelUnavailableError
+    class MissingModel(FakeLLM):
+        async def infer_schema(self, prompt): raise LLMModelUnavailableError('HTTP 404 Not Found')
+        async def extract(self, **kwargs): raise LLMModelUnavailableError('HTTP 404 Not Found')
+    options = {'css_selectors': {'base_selector': 'h1', 'fields': [{'name': 'name', 'attribute': 'text'}]}} if contract == 'selectors' else {'output_schema': SCHEMA}
+    report = await CrawlOrchestrator(settings=settings, llm_extractor=MissingModel()).run(
+        request(extraction=ExtractionConfig(mode=ExtractionMode.AUTO, **options)))
+    if contract == 'selectors':
+        assert report.status == JobStatus.COMPLETED
+        assert report.items[0]['name'] == 'PRIVATE_ACCOUNT_A'
+        assert report.items[0]['_meta']['extraction_method'] == 'deterministic'
+    else:
+        assert report.status == JobStatus.FAILED
+        assert not report.items
+
+
+@pytest.mark.asyncio
+async def test_provider_404_is_typed_without_retry_or_model_switch(settings, monkeypatch):
+    from scraper_agent.extractor.llm_extractor import LLMModelUnavailableError
+    call = AsyncMock(side_effect=RuntimeError('404 NOT_FOUND model unavailable'))
+    monkeypatch.setattr('scraper_agent.extractor.llm_extractor.litellm.acompletion', call)
+    extractor = LLMExtractor(model='gemini/test-model', settings=settings)
+    with pytest.raises(LLMModelUnavailableError, match='404'):
+        await extractor.infer_schema('Extract records')
+    assert call.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_origin_consent_cannot_allow_a_private_destination(settings, monkeypatch):
+    from scraper_agent.browser.policy import UnapprovedOriginError
+    class RedirectBrowser(FakeBrowser):
+        async def goto(self, page, url, **kwargs):
+            raise UnapprovedOriginError('http://169.254.169.254:80')
+    async def validate_seed(policy, url, top_level=True):
+        if url == 'https://example.com/account':
+            return
+        return await original_validate(policy, url, top_level)
+    original_validate = NavigationPolicy.validate
+    monkeypatch.setattr('scraper_agent.crawler.orchestrator.BrowserManager', RedirectBrowser)
+    monkeypatch.setattr(NavigationPolicy, 'validate', validate_seed)
+    callback = AsyncMock(return_value=AuthResolution(action='approve_origin'))
+    report = await CrawlOrchestrator(settings=settings, auth_callback=callback).run(
+        request(auth=AuthConfig(mode=AuthMode.AUTO)))
+    assert report.status == JobStatus.FAILED
+    assert any('network policy' in error for error in report.errors)
+    callback.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_forced_llm_does_not_use_cached_or_explicit_selectors(settings, fake_browser):
     llm = FakeLLM()
     agent = CrawlOrchestrator(settings=settings, llm_extractor=llm)
@@ -167,6 +274,20 @@ async def test_forced_llm_does_not_use_cached_or_explicit_selectors(settings, fa
     assert llm.extract_calls == 1
     assert report.pages[0].extraction_method == 'llm'
     assert report.items[0]['name'] == 'LLM_ONLY'
+
+
+@pytest.mark.asyncio
+async def test_invalid_explicit_schema_fails_before_browser_navigation(settings, fake_browser):
+    llm = FakeLLM()
+    report = await CrawlOrchestrator(settings=settings, llm_extractor=llm).run(request(
+        extraction=ExtractionConfig(mode=ExtractionMode.LLM, output_schema={'items': [{'field': 'title', 'type': 'string'}]}),
+    ))
+    assert report.status == JobStatus.FAILED
+    assert not fake_browser.instances[-1].navigations
+    assert llm.extract_calls == 0
+    assert len(report.errors) == 1
+    assert 'Invalid output_schema at items' in report.errors[0]
+    assert len(report.errors[0]) < 250
 
 
 @pytest.mark.asyncio
@@ -193,7 +314,7 @@ async def test_interactive_done_respects_failed_verification(settings, monkeypat
     async def callback(challenge): return AuthResolution(action='interactive_done', save_session=False)
     handler = AuthHandler(SessionVault(settings), SecretRedactor(), callback)
     monkeypatch.setattr(handler, '_finalize_and_save', AsyncMock(return_value=False))
-    page = SimpleNamespace(url='https://example.com/login')
+    page = SimpleNamespace(url='https://example.com/login', content=AsyncMock(return_value='<html>Sign in</html>'))
     resolved, _ = await handler.handle_challenge(page, SimpleNamespace(), AuthDetectionResult(True, 'login_form', 'required'), AuthConfig())
     assert resolved is False
 

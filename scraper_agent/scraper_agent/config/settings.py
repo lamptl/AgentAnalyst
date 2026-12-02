@@ -3,10 +3,11 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from agent_ai.config import primary_model, read_preference, uses_account_model
 
 
 class Settings(BaseSettings):
@@ -56,6 +57,8 @@ class Settings(BaseSettings):
     allowed_hosts: List[str] = Field(default_factory=lambda: ["localhost", "127.0.0.1", "::1"])
     allowed_networks: List[str] = Field(default_factory=list)
     allowed_proxies: List[str] = Field(default_factory=list)
+    origin_approval: Literal['auto', 'ask'] = 'auto'
+    auto_resume_auth: bool = True
 
     def ensure_dirs(self) -> None:
         self.data_dir = self.data_dir.expanduser()
@@ -68,6 +71,14 @@ class Settings(BaseSettings):
         return bool(val and val.strip() and not val.startswith("your_"))
 
     def has_llm_credentials(self, model: Optional[str] = None) -> bool:
+        if read_preference().provider == "none":
+            return False
+        if read_preference().provider in {"codex", "gemini"}:
+            return True
+        if uses_account_model(model):
+            return True
+        if model is None and read_preference().provider != "legacy":
+            return primary_model() is not None
         target = (model or self.llm_model or "").lower()
         if target.startswith(("ollama/", "ollama_chat/")):
             return True
@@ -90,6 +101,8 @@ class Settings(BaseSettings):
 
     def resolve_available_models(self) -> List[str]:
         """Return recommended LiteLLM model IDs matching currently configured API keys."""
+        if read_preference().provider != "legacy":
+            return [primary_model()] if primary_model() else []
         models: List[str] = []
         if self._is_valid_key(self.gemini_api_key or os.environ.get("GEMINI_API_KEY")):
             models.extend(["gemini/gemini-2.5-flash", "gemini/gemini-2.5-pro", "gemini/gemini-2.5-flash-lite"])
@@ -106,6 +119,9 @@ class Settings(BaseSettings):
     async def fetch_live_models(self) -> List[str]:
         """Query configured LLM provider APIs to return live available models for the user's API key."""
         import httpx
+        if read_preference().provider != "legacy":
+            from agent_ai.models import available_account_models
+            return await available_account_models()
 
         live_models: List[str] = []
         baseline = self.resolve_available_models()
@@ -153,6 +169,8 @@ class Settings(BaseSettings):
 
     def resolve_default_model(self) -> Optional[str]:
         """Pick the default LLM model matching configured API keys, or None if no key is set."""
+        if read_preference().provider != "legacy":
+            return primary_model()
         if self.llm_model and self.has_llm_credentials(self.llm_model):
             return self.llm_model
         available = self.resolve_available_models()

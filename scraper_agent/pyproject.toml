@@ -5,11 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "scraper-agent"
 version = "0.1.0"
-description = "AI Web Browser Scraping Agent with HITL Auth, Smart Pagination, Hybrid Extraction, and Comprehensive Reporting"
+description = "Browser-based web scraping with interactive authentication, pagination, structured extraction, and reporting"
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
-    "playwright>=1.48.0",
+    "agent-ai>=0.1.0",
+    "playwright>=1.51.0",
     "litellm>=1.45.0",
     "pydantic>=2.7.0",
     "pydantic-settings>=2.2.0",

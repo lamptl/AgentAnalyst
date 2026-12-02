@@ -2,100 +2,23 @@
 <html lang="en" class="dark">
 
 <head>
+  <link rel="stylesheet" href="/api/ai/assets/utilities.css" />
+  <link rel="stylesheet" href="/api/ai/assets/connection.css" />
+  <script src="/api/ai/assets/connection.js" defer></script>
+  <link rel="stylesheet" href="/api/ai/assets/normalization.css" />
+  <script src="/api/ai/assets/normalization.js"></script>
+  <link rel="stylesheet" href="/api/ai/assets/workbench.css" />
+  <script src="/api/ai/assets/i18n.js" defer></script>
+  <script src="/api/ai/assets/workbench.js" defer></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Web Browser Scraping Agent</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    :root {
-      --bg-canvas: #090b10;
-      --bg-surface: #0f131a;
-      --bg-elevated: #151b24;
-      --bg-input: #0b0e14;
-      --border-hairline: #222a38;
-      --border-focus: #38bdf8;
-      --text-primary: #f1f5f9;
-      --text-secondary: #94a3b8;
-      --text-muted: #64748b;
-      --accent: #38bdf8;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      background-color: var(--bg-canvas);
-      color: var(--text-primary);
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      margin: 0;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .surface {
-      background-color: var(--bg-surface);
-      border: 1px solid var(--border-hairline);
-    }
-
-    .input-field {
-      background-color: var(--bg-input);
-      border: 1px solid var(--border-hairline);
-      color: var(--text-primary);
-      transition: border-color 150ms ease, box-shadow 150ms ease;
-    }
-
-    .input-field:focus {
-      outline: none;
-      border-color: var(--border-focus);
-      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
-    }
-
-    .input-field:disabled {
-      opacity: 0.48;
-      cursor: not-allowed;
-    }
-
-    .seg-btn[aria-checked="true"] {
-      background-color: rgba(56, 189, 248, 0.14);
-      border-color: rgba(56, 189, 248, 0.5);
-      color: #7dd3fc;
-    }
-
-    .tab-btn[aria-selected="true"] {
-      color: #f1f5f9;
-      border-bottom: 2px solid #38bdf8;
-    }
-
-    .listbox-menu {
-      background-color: var(--bg-elevated);
-      border: 1px solid var(--border-hairline);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-    }
-
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-
-    ::-webkit-scrollbar-thumb {
-      background: #293244;
-      border-radius: 9999px;
-    }
-
-    ::-webkit-scrollbar-thumb:hover {
-      background: #3b4760;
-    }
-  </style>
+  <title>Web Scraper Workbench</title>
 </head>
 
 <body class="min-h-screen flex flex-col">
   <!-- Top Bar -->
   <header class="border-b border-[#222a38] bg-[#0c1017]/90 backdrop-blur sticky top-0 z-30">
-    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+    <div data-ai-header class="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3 min-w-0">
         <div
           class="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center shrink-0 text-sky-400">
@@ -108,16 +31,21 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-sm sm:text-base font-semibold tracking-tight text-slate-100 truncate">Web Scraper Agent</h1>
-          <p class="text-[11px] text-slate-400 truncate hidden sm:block">Playwright Browser Automation • HITL Auth •
-            Hybrid Extraction</p>
+          <p class="text-[11px] text-slate-400 truncate hidden sm:block">Browser automation, interactive sign-in, and structured extraction</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2.5 shrink-0">
+        <a href="http://127.0.0.1:8001" target="_blank" rel="noopener noreferrer"
+          class="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-[#151b24] border border-[#222a38] text-slate-300 hover:border-sky-500/50 hover:text-sky-300 transition"
+          title="Open Data Analyst Workbench (port 8001)">
+          Analyst ↗
+        </a>
+        <button type="button" id="aiConnectionButton" class="ai-trigger" aria-haspopup="dialog">AI Connection</button>
         <span id="keyBadge"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-[#151b24] border border-[#222a38] text-slate-300">
           <span id="keyDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-          <span id="keyText">Checking config...</span>
+          <span id="keyText">Checking configuration...</span>
         </span>
         <span id="statusBadge"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#151b24] border border-[#222a38] text-slate-300">
@@ -134,24 +62,24 @@
     <section class="lg:col-span-5 xl:col-span-4 surface rounded-xl p-4 sm:p-5">
       <form id="crawlForm" class="space-y-4">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-slate-100 uppercase tracking-wider">Task Configuration</h2>
+          <h2 class="text-sm font-semibold text-slate-100 uppercase tracking-wider">Task configuration</h2>
           <button type="button" id="fillDemoBtn" class="text-xs text-sky-400 hover:text-sky-300 font-medium transition">
-            Load Sample URL
+            Load sample URL
           </button>
         </div>
 
         <!-- Target URLs -->
         <div>
-          <label for="urls" class="block text-xs font-medium text-slate-300 mb-1.5">Target URL(s) <span
+          <label for="urls" class="block text-xs font-medium text-slate-300 mb-1.5">Target URLs <span
               class="text-slate-500 font-normal">(one per line)</span></label>
           <textarea id="urls" rows="2" required placeholder="https://books.toscrape.com/"
             class="input-field w-full rounded-lg px-3 py-2 text-sm resize-y"></textarea>
         </div>
 
-        <!-- Extraction Mode (Segmented Control) -->
+        <!-- Extraction mode (Segmented Control) -->
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">Extraction Mode</label>
-          <div id="extractModeGroup" role="radiogroup" aria-label="Extraction Mode"
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Extraction mode</label>
+          <div id="extractModeGroup" role="radiogroup" aria-label="Extraction mode"
             class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             <button type="button" role="radio" aria-checked="true" data-value="auto"
               class="seg-btn px-2.5 py-1.5 rounded-lg border border-[#222a38] bg-[#0b0e14] text-xs font-medium text-slate-300 hover:border-slate-600 transition text-center">
@@ -170,21 +98,22 @@
               LLM
             </button>
           </div>
-          <p id="modeHint" class="mt-1 text-[11px] text-slate-400">Automatically uses LLM if an API key is set, or falls
-            back to Markdown (0 API key).</p>
+          <p id="modeHint" class="mt-1 text-[11px] text-slate-400">Uses an LLM when credentials are configured; otherwise, returns Markdown without an API key.</p>
         </div>
 
-        <!-- Extraction Prompt -->
+        <!-- Extraction instructions -->
         <div id="promptBox">
-          <label for="prompt" class="block text-xs font-medium text-slate-300 mb-1.5">Extraction Prompt</label>
+          <label for="prompt" class="block text-xs font-medium text-slate-300 mb-1.5">Extraction instructions</label>
           <textarea id="prompt" rows="2" placeholder="Extract book title, price, rating, and availability"
             class="input-field w-full rounded-lg px-3 py-2 text-sm resize-y">Extract main content</textarea>
         </div>
 
         <!-- CSS Selectors Input (Visible only when mode == css) -->
+        <div id="requestNormalizer"></div>
+
+        <!-- CSS Selectors Input (Visible only when mode == css) -->
         <div id="cssBox" class="hidden">
-          <label for="cssSelectors" class="block text-xs font-medium text-slate-300 mb-1.5">CSS Selectors Spec
-            (JSON)</label>
+          <label for="cssSelectors" class="block text-xs font-medium text-slate-300 mb-1.5">CSS selector configuration (JSON)</label>
           <textarea id="cssSelectors" rows="3"
             placeholder='{"base_selector": "article.product_pod", "fields": [{"name": "title", "selector": "h3 a", "attribute": "title"}]}'
             class="input-field w-full rounded-lg px-3 py-2 text-xs font-mono resize-y"></textarea>
@@ -193,32 +122,32 @@
         <!-- Core Params Grid -->
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label for="maxPages" class="block text-xs font-medium text-slate-300 mb-1">Max Pages</label>
+            <label for="maxPages" class="block text-xs font-medium text-slate-300 mb-1">Maximum pages</label>
             <input id="maxPages" type="number" value="3" min="1"
               class="input-field w-full rounded-lg px-3 py-1.5 text-sm" />
           </div>
           <div>
-            <label for="maxItems" class="block text-xs font-medium text-slate-300 mb-1">Max Items</label>
+            <label for="maxItems" class="block text-xs font-medium text-slate-300 mb-1">Maximum items</label>
             <input id="maxItems" type="number" placeholder="Unlimited" min="1"
               class="input-field w-full rounded-lg px-3 py-1.5 text-sm" />
           </div>
           <div>
-            <label for="totalTimeout" class="block text-xs font-medium text-slate-300 mb-1">Total Timeout (s)</label>
+            <label for="totalTimeout" class="block text-xs font-medium text-slate-300 mb-1">Total timeout (s)</label>
             <input id="totalTimeout" type="number" value="300" min="10"
               class="input-field w-full rounded-lg px-3 py-1.5 text-sm" />
           </div>
           <div>
-            <label for="pageTimeout" class="block text-xs font-medium text-slate-300 mb-1">Page Timeout (ms)</label>
+            <label for="pageTimeout" class="block text-xs font-medium text-slate-300 mb-1">Page timeout (ms)</label>
             <input id="pageTimeout" type="number" value="30000" min="1000"
               class="input-field w-full rounded-lg px-3 py-1.5 text-sm" />
           </div>
         </div>
 
-        <!-- LLM Model -->
+        <!-- LLM model -->
         <div id="llmModelBox">
-          <label for="llmModel" class="block text-xs font-medium text-slate-300 mb-1">LLM Model</label>
+          <label for="llmModel" class="block text-xs font-medium text-slate-300 mb-1">AI model <span class="text-slate-500 font-normal">(synced with AI Connection)</span></label>
           <select id="llmModel" class="input-field w-full rounded-lg px-3 py-1.5 text-sm font-mono">
-            <option value="">Auto / No API Key</option>
+            <option value="">Loading AI connection...</option>
           </select>
           <input id="llmModelCustom" type="text" placeholder="Custom model (e.g. gemini/gemini-2.5-pro)"
             class="input-field w-full rounded-lg px-3 py-1.5 text-sm font-mono mt-1.5 hidden" />
@@ -228,7 +157,7 @@
         <details class="group rounded-lg border border-[#222a38] bg-[#0b0e14]/70">
           <summary
             class="flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-300 cursor-pointer select-none">
-            <span>Advanced Options (Pagination, Auth, Multi-User)</span>
+            <span>Advanced options (pagination, authentication, profiles)</span>
             <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" viewBox="0 0 24 24"
               fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="6 9 12 15 18 9"></polyline>
@@ -242,13 +171,13 @@
               <p id="authOriginsHelp" class="text-xs text-slate-400 mt-1">For SSO redirects, list only origins you trust. Separate multiple origins with commas.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <!-- Custom Accessible Listbox: Pagination Mode -->
+              <!-- Custom Accessible Listbox: Pagination mode -->
               <div class="relative" data-listbox="paginationMode">
-                <label class="block text-xs font-medium text-slate-300 mb-1">Pagination Mode</label>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Pagination mode</label>
                 <input type="hidden" id="paginationMode" value="auto" />
                 <button type="button" aria-haspopup="listbox" aria-expanded="false"
                   class="listbox-trigger input-field w-full rounded-lg px-3 py-1.5 text-xs text-left flex items-center justify-between gap-2">
-                  <span class="listbox-label truncate">Auto Detect</span>
+                  <span class="listbox-label truncate">Automatic detection</span>
                   <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     stroke-width="2">
                     <polyline points="6 9 12 15 18 9"></polyline>
@@ -257,25 +186,25 @@
                 <ul role="listbox"
                   class="listbox-menu hidden absolute left-0 right-0 mt-1 rounded-lg py-1 z-20 text-xs">
                   <li role="option" data-value="auto" aria-selected="true"
-                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Auto Detect</li>
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Automatic detection</li>
                   <li role="option" data-value="url_pattern" aria-selected="false"
-                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">URL Pattern ({page})</li>
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">URL pattern ({page})</li>
                   <li role="option" data-value="click_selector" aria-selected="false"
-                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Click Next Selector</li>
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Next button selector</li>
                   <li role="option" data-value="infinite_scroll" aria-selected="false"
-                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Infinite Scroll</li>
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Infinite scroll</li>
                   <li role="option" data-value="none" aria-selected="false"
-                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Single Page</li>
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Single page</li>
                 </ul>
               </div>
 
-              <!-- Custom Accessible Listbox: Auth Mode -->
+              <!-- Custom Accessible Listbox: Authentication mode -->
               <div class="relative" data-listbox="authMode">
-                <label class="block text-xs font-medium text-slate-300 mb-1">Auth Mode</label>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Authentication mode</label>
                 <input type="hidden" id="authMode" value="auto" />
                 <button type="button" aria-haspopup="listbox" aria-expanded="false"
                   class="listbox-trigger input-field w-full rounded-lg px-3 py-1.5 text-xs text-left flex items-center justify-between gap-2">
-                  <span class="listbox-label truncate">Auto (Profile / Ask)</span>
+                  <span class="listbox-label truncate">Auto (saved profile or sign-in)</span>
                   <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     stroke-width="2">
                     <polyline points="6 9 12 15 18 9"></polyline>
@@ -284,9 +213,9 @@
                 <ul role="listbox"
                   class="listbox-menu hidden absolute left-0 right-0 mt-1 rounded-lg py-1 z-20 text-xs">
                   <li role="option" data-value="auto" aria-selected="true"
-                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Auto (Profile / Ask)</li>
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Auto (saved profile or sign-in)</li>
                   <li role="option" data-value="interactive" aria-selected="false"
-                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Interactive Headful</li>
+                    class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Interactive (open browser)</li>
                   <li role="option" data-value="credentials" aria-selected="false"
                     class="px-3 py-1.5 cursor-pointer hover:bg-sky-500/15 text-slate-200">Credentials</li>
                   <li role="option" data-value="none" aria-selected="false"
@@ -296,23 +225,22 @@
             </div>
 
             <div id="patternBox" class="hidden">
-              <label for="patternValue" class="block text-xs font-medium text-slate-300 mb-1">URL Pattern / Next
-                Selector</label>
+              <label for="patternValue" class="block text-xs font-medium text-slate-300 mb-1">URL pattern / next button selector</label>
               <input id="patternValue" type="text" placeholder="https://site.com/page-{page}.html"
                 class="input-field w-full rounded-lg px-3 py-1.5 text-xs" />
             </div>
 
             <div>
-              <label for="profileName" class="block text-xs font-medium text-slate-300 mb-1">Profile Name <span
-                  class="text-slate-500 font-normal">(Multi-User)</span></label>
-              <input id="profileName" type="text" placeholder="e.g. user_a (blank = auto by domain)"
+              <label for="profileName" class="block text-xs font-medium text-slate-300 mb-1">Profile name <span
+                  class="text-slate-500 font-normal">(optional)</span></label>
+              <input id="profileName" type="text" placeholder="e.g., user_a (leave blank to use the domain)"
                 class="input-field w-full rounded-lg px-3 py-1.5 text-xs" />
             </div>
 
             <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
               <input id="headless" type="checkbox" checked
                 class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" />
-              <span>Run Headless (hide browser window)</span>
+              <span>Run without a browser window (headless)</span>
             </label>
           </div>
         </details>
@@ -324,9 +252,15 @@
             stroke-linecap="round" stroke-linejoin="round">
             <polygon points="5 3 19 12 5 21 5 3"></polygon>
           </svg>
-          <span>Start Scraping</span>
+          <span>Start scraping</span>
         </button>
+        <button type="button" id="stopJobBtn" hidden class="input-field w-full rounded-lg px-3 py-2 text-xs text-rose-300">Stop current task</button>
       </form>
+      <div class="mt-4 border-t border-[#222a38] pt-3 space-y-2">
+        <button type="button" id="clearStorageBtn" class="input-field w-full rounded-lg px-3 py-2 text-xs font-semibold text-rose-300">Clear cache and profiles</button>
+        <p class="text-[11px] text-slate-400">Clear your saved sign-in sessions and remembered origin approvals. Exported reports are retained.</p>
+        <p id="clearStorageStatus" class="text-xs text-slate-300" role="status" aria-live="polite"></p>
+      </div>
     </section>
 
     <!-- Right Workspace -->
@@ -342,11 +276,11 @@
             </svg>
           </div>
           <div class="min-w-0 flex-1">
-            <h3 class="text-sm font-semibold text-amber-300">Authentication Required (HITL Auth Challenge)</h3>
-            <p id="authReason" class="text-xs text-amber-100/90 mt-1 break-all"></p>
+            <h3 id="authPanelTitle" class="text-sm font-semibold text-amber-300">Sign in to continue scraping</h3>
+            <p id="authReason" class="text-xs text-amber-100/90 mt-1 break-all whitespace-pre-wrap max-h-48 overflow-y-auto"></p>
           </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+        <div data-login-control class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
           <input id="authUser" type="text" placeholder="Username / Email"
             class="input-field rounded-lg px-3 py-2 text-xs" />
           <input id="authPass" type="password" placeholder="Password"
@@ -354,22 +288,24 @@
           <input id="authTotp" type="text" placeholder="TOTP Secret (optional)"
             class="input-field rounded-lg px-3 py-2 text-xs" />
         </div>
+        <div id="rememberOriginsWrap" hidden>
+          <label class="text-xs text-amber-100"><input type="checkbox" id="rememberOrigins" /> <span id="rememberOriginsLabel">Remember these origins for this profile and source</span></label>
+        </div>
         <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="resolveAuth('credentials')"
-            class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs transition">Submit
-            Credentials</button>
+          <button type="button" id="approveOriginBtn" onclick="resolveAuth('approve_origin')" hidden
+            class="bg-amber-500 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs">Allow this origin for this job and retry</button>
+          <button type="button" id="switchAccountBtn" onclick="resolveAuth('switch_account')" hidden
+            class="bg-sky-500 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs">Switch Google account (new session)</button>
+          <button type="button" data-login-control onclick="resolveAuth('credentials')"
+            class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs transition">Submit credentials</button>
           <button type="button" id="requestInteractiveBtn" onclick="resolveAuth('request_interactive')"
-            class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs transition">Open
-            Interactive Browser</button>
-          <button type="button" onclick="resolveAuth('interactive_done')"
-            class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs transition">Done
-            Logging In (Resume)</button>
-          <button type="button" onclick="resolveAuth('use_profile')"
-            class="bg-[#1b2330] hover:bg-[#242e3f] text-slate-200 border border-[#2d3748] px-3.5 py-1.5 rounded-lg text-xs transition">Use
-            Saved Profile</button>
+            class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs transition">Open sign-in browser</button>
+          <button type="button" id="authDoneBtn" data-login-control onclick="resolveAuth('interactive_done')"
+            class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs transition">Continue after sign-in</button>
+          <button type="button" id="useSavedProfileBtn" data-login-control onclick="resolveAuth('use_profile')"
+            class="bg-[#1b2330] hover:bg-[#242e3f] text-slate-200 border border-[#2d3748] px-3.5 py-1.5 rounded-lg text-xs transition">Use saved profile</button>
           <button type="button" onclick="resolveAuth('abort')"
-            class="bg-rose-600/90 hover:bg-rose-500 text-white px-3.5 py-1.5 rounded-lg text-xs transition">Abort
-            Job</button>
+            class="bg-rose-600/90 hover:bg-rose-500 text-white px-3.5 py-1.5 rounded-lg text-xs transition">Stop job</button>
         </div>
       </div>
 
@@ -392,7 +328,7 @@
           <div id="metricTokens" class="text-lg font-semibold text-slate-100 mt-0.5">0</div>
         </div>
         <div class="surface rounded-xl p-3 col-span-2 sm:col-span-1">
-          <div class="text-[11px] text-slate-400 uppercase tracking-wide">Est. Cost</div>
+          <div class="text-[11px] text-slate-400 uppercase tracking-wide">Estimated cost</div>
           <div id="metricCost" class="text-lg font-semibold text-amber-400 mt-0.5">$0.000</div>
         </div>
       </div>
@@ -402,17 +338,14 @@
         <div class="flex flex-wrap items-center justify-between gap-2 px-4 border-b border-[#222a38] bg-[#0c1017]">
           <div role="tablist" class="flex items-center gap-4">
             <button type="button" role="tab" aria-selected="true" data-tab="console"
-              class="tab-btn py-3 text-xs font-semibold text-slate-400 hover:text-slate-200 transition">Live
-              Console</button>
+              class="tab-btn py-3 text-xs font-semibold text-slate-400 hover:text-slate-200 transition">Live console</button>
             <button type="button" role="tab" aria-selected="false" data-tab="table"
-              class="tab-btn py-3 text-xs font-semibold text-slate-400 hover:text-slate-200 transition">Data
-              Preview</button>
+              class="tab-btn py-3 text-xs font-semibold text-slate-400 hover:text-slate-200 transition">Data preview</button>
             <button type="button" role="tab" aria-selected="false" data-tab="json"
               class="tab-btn py-3 text-xs font-semibold text-slate-400 hover:text-slate-200 transition">Raw
               JSON</button>
             <button type="button" role="tab" aria-selected="false" data-tab="pages"
-              class="tab-btn py-3 text-xs font-semibold text-slate-400 hover:text-slate-200 transition">Pages &amp;
-              Artifacts</button>
+              class="tab-btn py-3 text-xs font-semibold text-slate-400 hover:text-slate-200 transition">Pages and artifacts</button>
           </div>
           <div id="downloadLinks" class="flex items-center gap-1.5 py-2"></div>
         </div>
@@ -421,7 +354,7 @@
         <div id="panel-console" class="p-4">
           <div id="logs"
             class="bg-[#080a0f] border border-[#1d2432] rounded-lg p-3.5 h-[420px] overflow-y-auto font-mono text-xs space-y-1.5 text-slate-300">
-            <div class="text-slate-500">Ready. Enter target URL(s) and parameters on the left to start scraping...</div>
+            <div class="text-slate-500">Enter target URLs, review the task settings, and select "Start scraping" to begin.</div>
           </div>
         </div>
 
@@ -441,7 +374,7 @@
         <!-- Tab: Pages & Artifacts -->
         <div id="panel-pages" class="hidden p-4">
           <div id="pagesContainer" class="bg-[#080a0f] border border-[#1d2432] rounded-lg h-[420px] overflow-auto">
-            <div class="p-6 text-xs text-slate-500 text-center">No crawled pages yet.</div>
+            <div class="p-6 text-xs text-slate-500 text-center">Start a scraping task to view collected pages and artifacts.</div>
           </div>
         </div>
       </div>
@@ -450,14 +383,32 @@
 
   <script>
     let currentJobId = null;
+    let currentJobSocket = null;
+    let jobActive = false, submitting = false, pollTimer = null;
+    function setJobActive(active) {
+      jobActive = active;
+      document.getElementById('submitBtn').disabled = active || submitting || storageClearing;
+      document.getElementById('stopJobBtn').hidden = !active;
+      document.getElementById('clearStorageBtn').disabled = submitting || storageClearing;
+      window.requestNormalizer?.setLocked(active || submitting || storageClearing);
+    }
+    function disconnectJob() {
+      clearTimeout(pollTimer);
+      const socket = currentJobSocket;
+      currentJobSocket = null;
+      if (socket) socket.close();
+    }
+    let storageClearing = false;
+    let authRevision = 0;
     let currentExtractMode = 'auto';
+    let extractModeTouched = false;
 
-    // --- Segmented Control (Extraction Mode) ---
+    // --- Segmented Control (Extraction mode) ---
     const modeHints = {
-      auto: 'Automatically uses LLM if an API key is set, or falls back to Markdown (0 API key).',
-      markdown_only: 'Browser crawl + Clean Markdown only. No API key required.',
-      css: 'Direct JSON extraction via CSS Selectors. No API key required.',
-      llm: 'Requires LLM to parse and extract structured data from Prompt.',
+      auto: 'Uses an LLM when credentials are configured; otherwise, returns Markdown without an API key.',
+      markdown_only: 'Collects browser content as clean Markdown. No API key required.',
+      css: 'Extracts structured JSON using CSS selectors. No API key required.',
+      llm: 'Uses an LLM to extract structured data from your instructions.',
     };
 
     function setExtractMode(mode) {
@@ -470,10 +421,11 @@
       document.getElementById('llmModel').disabled = !needsLlm;
       document.getElementById('cssBox').classList.toggle('hidden', mode !== 'css');
       document.getElementById('promptBox').classList.toggle('hidden', mode === 'markdown_only' || mode === 'css');
+      window.requestNormalizer?.refresh();
     }
 
     document.querySelectorAll('#extractModeGroup .seg-btn').forEach(btn => {
-      btn.addEventListener('click', () => setExtractMode(btn.dataset.value));
+      btn.addEventListener('click', () => { extractModeTouched = true; setExtractMode(btn.dataset.value); });
     });
 
     // --- Custom Accessible Listboxes ---
@@ -566,6 +518,39 @@
       logs.scrollTop = logs.scrollHeight;
     }
 
+    document.getElementById('clearStorageBtn').onclick = async () => {
+      if (storageClearing || !window.WorkbenchUI?.confirm('Clear your cache, saved sign-in profiles, and remembered origin approvals? Your active jobs will stop before cleanup. Exported reports and configuration will be retained.')) return;
+      const button = document.getElementById('clearStorageBtn');
+      const status = document.getElementById('clearStorageStatus');
+      const label = button.textContent;
+      storageClearing = true;
+      button.disabled = true;
+      button.textContent = 'Clearing...';
+      document.getElementById('submitBtn').disabled = true;
+      status.textContent = 'Stopping active jobs and clearing cached data and profiles...';
+      try {
+        const response = await fetch('/api/storage/clear', {method: 'POST',
+          headers: {'Content-Type': 'application/json'}, body: JSON.stringify({confirm: true})});
+        const data = await response.json();
+        if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Unable to clear cached data and profiles. Please try again.');
+        disconnectJob();
+        setJobActive(false);
+        sessionStorage.removeItem('scraperJobId');
+        currentJobId = null;
+        document.getElementById('authPanel').classList.add('hidden');
+        ['authUser', 'authPass', 'authTotp'].forEach(id => document.getElementById(id).value = '');
+        setJobStatus('IDLE', 'neutral');
+        status.textContent = `Cache cleared. Removed ${data.profiles} profile${data.profiles === 1 ? '' : 's'} and stopped ${data.cancelled_jobs} active job${data.cancelled_jobs === 1 ? '' : 's'}.`;
+      } catch (error) {
+        status.textContent = error.message || 'Unable to clear cached data and profiles. Please try again.';
+      } finally {
+        storageClearing = false;
+        button.disabled = false;
+        button.textContent = label;
+        setJobActive(jobActive);
+      }
+    };
+
     // --- Demo Fill ---
     document.getElementById('fillDemoBtn').addEventListener('click', () => {
       document.getElementById('urls').value = 'https://books.toscrape.com/';
@@ -574,45 +559,75 @@
     });
 
     // --- Load Server Defaults ---
+    let hasConfiguredLlm = false;
+
+    function updateLlmReady() {
+      const selected = document.getElementById('llmModel').value;
+      const model = selected === '__custom__'
+        ? document.getElementById('llmModelCustom').value.trim() : selected;
+      const ready = hasConfiguredLlm && !!model;
+      document.getElementById('keyDot').className = `w-1.5 h-1.5 rounded-full ${ready ? 'bg-emerald-400' : 'bg-amber-400'}`;
+      document.getElementById('keyText').textContent = ready ? `LLM ready (${model})`
+        : hasConfiguredLlm ? 'Select an LLM model' : 'No AI connection (Markdown Mode)';
+    }
+
     async function loadDefaults() {
       try {
         const res = await fetch('/api/config/defaults');
         if (!res.ok) return;
         const cfg = await res.json();
-        setExtractMode(cfg.default_extract_mode || 'auto');
+        hasConfiguredLlm = !!cfg.has_llm_key;
+        window.requestNormalizer?.setAvailable(cfg.has_llm_key && cfg.can_normalize !== false, cfg.can_normalize !== false);
+        if (!extractModeTouched) setExtractMode(cfg.default_extract_mode || 'auto');
         const modelSelect = document.getElementById('llmModel');
         const customInput = document.getElementById('llmModelCustom');
         const models = cfg.available_models || [];
+        modelSelect.replaceChildren();
         if (cfg.has_llm_key && models.length) {
-          modelSelect.innerHTML = models.map(m =>
-            `<option value="${m}" ${m === cfg.default_model ? 'selected' : ''}>${m}${m === cfg.default_model ? ' (Default)' : ''}</option>`
-          ).join('') + '<option value="__custom__">+ Custom model...</option>';
-        } else {
-          modelSelect.innerHTML = '<option value="">0 API Key (Markdown / CSS Mode)</option><option value="__custom__">+ Custom model...</option>';
-        }
+          models.forEach(model => {
+            const option = new Option(model + (model === cfg.default_model ? ' (Default)' : ''), model);
+            option.selected = model === cfg.default_model;
+            modelSelect.appendChild(option);
+          });
+        } else modelSelect.appendChild(new Option('No AI connection (Markdown / CSS Mode)', ''));
+        modelSelect.appendChild(new Option('+ Custom model...', '__custom__'));
         modelSelect.onchange = () => {
           customInput.classList.toggle('hidden', modelSelect.value !== '__custom__');
+          updateLlmReady();
         };
-
-        const keyDot = document.getElementById('keyDot');
-        const keyText = document.getElementById('keyText');
-        if (cfg.has_llm_key) {
-          keyDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
-          keyText.textContent = `LLM Ready (${cfg.default_model})`;
-        } else {
-          keyDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
-          keyText.textContent = '0 API Key (Markdown Mode)';
-        }
+        customInput.classList.toggle('hidden', modelSelect.value !== '__custom__');
+        customInput.oninput = updateLlmReady;
+        updateLlmReady();
       } catch (_) { }
     }
+    window.requestNormalizer = new PromptNormalizer({
+      container: 'requestNormalizer',
+      eligible: () => currentExtractMode === 'auto' || currentExtractMode === 'llm',
+      collect: () => ({workbench: 'scraper', goal: '',
+        extraction_prompts: [document.getElementById('prompt').value.trim() || 'Extract main content'],
+        urls: document.getElementById('urls').value.split('\n').map(value => value.trim()).filter(Boolean),
+        selected_skills: [], execution_mode: currentExtractMode,
+        model: (document.getElementById('llmModel').value === '__custom__'
+          ? document.getElementById('llmModelCustom').value.trim() : document.getElementById('llmModel').value) || null}),
+      apply: result => { document.getElementById('prompt').value = result.normalized_extraction_prompts[0]; }
+    });
     loadDefaults();
+    window.addEventListener('ai-connection-changed', loadDefaults);
 
     // --- Submit Crawl Job ---
     document.getElementById('crawlForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (storageClearing || submitting || jobActive || window.requestNormalizer.busy) return;
+      document.body.dataset.reportReady = 'false';
+      disconnectJob();
+      authRevision += 1;
       document.getElementById('logs').innerHTML = '';
       document.getElementById('authPanel').classList.add('hidden');
       document.getElementById('downloadLinks').innerHTML = '';
+      document.getElementById('tableContainer').textContent = 'Waiting for results...';
+      document.getElementById('pagesContainer').replaceChildren();
+      document.getElementById('dataPreview').textContent = '';
+      document.getElementById('telemetryStrip').classList.add('hidden');
       switchTab('console');
 
       const urls = document.getElementById('urls').value.split('\n').map(s => s.trim()).filter(Boolean);
@@ -664,6 +679,15 @@
         export_formats: ['json', 'csv', 'markdown', 'html'],
       };
 
+      submitting = true;
+      setJobActive(false);
+      setJobStatus('STARTING', 'running');
+      try {
+      const normalized = await window.requestNormalizer.prepare();
+      if (normalized) {
+        payload.extraction.prompt = normalized.normalized_extraction_prompts[0];
+        appendLog(`[request_normalization] Request normalized with ${normalized.model}.`, 'text-sky-400');
+      }
       const res = await fetch('/api/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -671,18 +695,33 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        setJobStatus('FAILED', 'error');
-        appendLog(typeof data.detail === 'string' ? data.detail : 'Invalid crawl request.', 'text-rose-400');
-        return;
+        throw new Error(typeof data.detail === 'string' ? data.detail : 'Invalid crawl request. Review the URLs and settings.');
       }
       currentJobId = data.job_id;
+      sessionStorage.setItem('scraperJobId', currentJobId);
       setJobStatus('RUNNING', 'running');
       document.getElementById('telemetryStrip').classList.remove('hidden');
       appendLog(`[started] Created job ${currentJobId}`, 'text-sky-400');
+      connectJob(currentJobId);
+      } catch (error) {
+        setJobStatus('FAILED', 'error');
+        window.WorkbenchUI?.showError(error.message || 'Unable to reach the host. Check the connection and retry.');
+        appendLog(error.message || 'Unable to reach the host. Check the connection and retry.', 'text-rose-400');
+      } finally {
+        submitting = false;
+        setJobActive(jobActive);
+      }
+    });
 
+    function connectJob(jobId) {
+      disconnectJob();
+      currentJobId = jobId;
+      setJobActive(true);
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const ws = new WebSocket(`${proto}//${location.host}/ws/jobs/${currentJobId}`);
+      const ws = new WebSocket(`${proto}//${location.host}/ws/jobs/${jobId}`);
+      currentJobSocket = ws;
       ws.onmessage = (event) => {
+        if (ws !== currentJobSocket) return;
         const msg = JSON.parse(event.data);
         if (msg.type === 'event') {
           const ev = msg.event;
@@ -693,47 +732,128 @@
               : 'text-slate-300';
           appendLog(`[${ev.event_type}] ${ev.message}`, color);
         } else if (msg.type === 'failed') {
-          setJobStatus('FAILED', 'error');
+          authRevision += 1;
+          setJobStatus((msg.status || 'failed').toUpperCase(), 'error');
           appendLog(msg.error || 'Job failed.', 'text-rose-400');
-          document.getElementById('submitBtn').disabled = false;
+          setJobActive(false);
           document.getElementById('authPanel').classList.add('hidden');
+        } else if (msg.type === 'auth_resumed') {
+          authRevision += 1;
+          document.getElementById('authPanel').classList.add('hidden');
+          setJobStatus('RUNNING', 'running');
         } else if (msg.type === 'auth_challenge') {
+          authRevision += 1;
           setJobStatus('PAUSED_AUTH', 'auth');
-          document.getElementById('authReason').textContent = `${msg.challenge.challenge_type}: ${msg.challenge.reason} (${msg.challenge.url})`;
-          document.getElementById('requestInteractiveBtn').classList.toggle('hidden', !!msg.challenge.is_headful);
+          const requested = msg.challenge.requested_origins?.length ? msg.challenge.requested_origins : [msg.challenge.url || ''];
+          document.getElementById('authReason').textContent = `${msg.challenge.challenge_type}: ${msg.challenge.reason}\n${requested.join('\n')}`;
+          const needsApproval = msg.challenge.challenge_type === 'origin_approval';
+          const denied = msg.challenge.challenge_type === 'access_denied';
+          document.getElementById('authPanelTitle').textContent = denied ? 'Firebase project access denied' : needsApproval && msg.challenge.origin_purpose === 'api' ? 'Approve the application API to load data' : 'Sign in to continue scraping';
+          document.getElementById('approveOriginBtn').hidden = !needsApproval;
+          document.getElementById('approveOriginBtn').textContent = requested.length > 1 ? 'Allow all listed origins and retry' : 'Allow this origin for this job and retry';
+          document.getElementById('rememberOriginsWrap').hidden = !needsApproval;
+          document.getElementById('rememberOrigins').checked = false;
+          document.getElementById('rememberOriginsLabel').textContent = `Remember for profile “${msg.challenge.domain || ''}” on ${msg.challenge.source_origin || 'this source'}`;
+          document.getElementById('switchAccountBtn').hidden = !denied;
+          document.querySelectorAll('[data-login-control]').forEach(el => el.classList.toggle('hidden', needsApproval || denied));
+          document.getElementById('authDoneBtn').classList.toggle('hidden', needsApproval);
+          document.getElementById('useSavedProfileBtn').classList.toggle('hidden', needsApproval || denied || !msg.challenge.has_saved_profile);
+          document.getElementById('authDoneBtn').textContent = denied ? 'Check updated permissions' : 'Continue after sign-in';
+          document.getElementById('requestInteractiveBtn').classList.toggle('hidden', needsApproval || denied || !!msg.challenge.is_headful);
           document.getElementById('authPanel').classList.remove('hidden');
         } else if (msg.type === 'completed') {
+          setJobActive(false);
+          authRevision += 1;
+          document.getElementById('authPanel').classList.add('hidden');
           renderReport(msg.report);
         }
       };
-    });
+      ws.onclose = () => {
+        if (ws === currentJobSocket && jobActive) pollTimer = setTimeout(poll, 1000);
+      };
+      ws.onerror = () => ws.close();
+      async function poll() {
+        if (ws !== currentJobSocket || !jobActive) return;
+        try {
+          const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
+          const state = await response.json();
+          if (ws !== currentJobSocket) return;
+          if (response.status === 404) {
+            sessionStorage.removeItem('scraperJobId');
+            ws.onmessage({data: JSON.stringify({type: 'failed', error: 'This task is no longer available. Start a new task.'})});
+            return;
+          }
+          if (!response.ok) throw new Error('Unable to refresh task status.');
+          document.getElementById('logs').replaceChildren();
+          (state.events || []).forEach(event => ws.onmessage({data: JSON.stringify({type: 'event', event})}));
+          if (state.report) ws.onmessage({data: JSON.stringify({type: 'completed', report: state.report})});
+          else if (['failed', 'timeout', 'cancelled'].includes(state.status)) ws.onmessage({data: JSON.stringify({type: 'failed', status: state.status})});
+          else if (state.pending_challenge) ws.onmessage({data: JSON.stringify({type: 'auth_challenge', challenge: state.pending_challenge})});
+          else setJobStatus('RUNNING', 'running');
+        } catch (_) { setJobStatus('RECONNECTING', 'auth'); }
+        if (ws === currentJobSocket && jobActive) pollTimer = setTimeout(poll, 2000);
+      }
+    }
+    document.getElementById('stopJobBtn').onclick = async () => {
+      const button = document.getElementById('stopJobBtn');
+      const jobId = currentJobId;
+      button.disabled = true;
+      try {
+        const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, {method: 'POST'});
+        const state = await response.json();
+        if (!response.ok) throw new Error(typeof state.detail === 'string' ? state.detail : 'Unable to stop task.');
+        if (currentJobId !== jobId) return;
+        setJobActive(false);
+        disconnectJob();
+        authRevision += 1;
+        document.getElementById('authPanel').classList.add('hidden');
+        setJobStatus((state.status || 'cancelled').toUpperCase(), 'neutral');
+      } catch (error) { appendLog(error.message || 'Unable to stop task. Please retry.', 'text-rose-400'); }
+      finally { button.disabled = false; }
+    };
+    const savedJobId = sessionStorage.getItem('scraperJobId');
+    if (savedJobId) connectJob(savedJobId);
 
     async function resolveAuth(action) {
       if (!currentJobId) return;
+      const jobId = currentJobId;
+      const revision = authRevision;
+      const buttons = document.querySelectorAll('#authPanel button');
+      buttons.forEach(button => button.disabled = true);
       const body = {
         action,
-        username: document.getElementById('authUser').value || null,
-        password: document.getElementById('authPass').value || null,
-        totp_secret: document.getElementById('authTotp').value || null,
+        username: action === 'credentials' ? document.getElementById('authUser').value || null : null,
+        password: action === 'credentials' ? document.getElementById('authPass').value || null : null,
+        totp_secret: action === 'credentials' ? document.getElementById('authTotp').value || null : null,
         save_session: true,
+        ...(action === 'approve_origin' && document.getElementById('rememberOrigins').checked ? {remember_origins: true} : {}),
       };
-      await fetch(`/api/jobs/${currentJobId}/auth/resume`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      document.getElementById('authPanel').classList.add('hidden');
-      setJobStatus('RUNNING', 'running');
+      try {
+        const response = await fetch(`/api/jobs/${jobId}/auth/resume`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+        if (!response.ok) throw new Error((await response.json()).detail || 'Unable to continue.');
+        if (jobId === currentJobId && revision === authRevision) {
+          document.getElementById('authPanel').classList.add('hidden');
+          setJobStatus('RUNNING', 'running');
+        }
+      } catch (error) {
+        appendLog(error.message || 'Unable to connect. Please retry.', 'text-rose-400');
+      } finally {
+        buttons.forEach(button => button.disabled = false);
+      }
     }
 
     function escapeHtml(val) {
       return String(val ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     function renderReport(report) {
+      document.body.dataset.reportReady = 'true';
       const ok = report.status === 'completed';
       setJobStatus(report.status.toUpperCase(), ok ? 'success' : 'error');
 

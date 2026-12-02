@@ -3,7 +3,7 @@
 > **Path Convention:** Replace `<PATH_TO_REPO>` with the absolute path to your cloned `scraper_agent` directory (run `pwd` inside the repo). On Windows, use `<PATH_TO_REPO>\.venv\Scripts\scraper-agent.exe`.
 
 > **API Key vs. 0-API-Key Mode (when signed in to Codex CLI with ChatGPT):**
-> - **0-API-Key (Recommended):** Leave `OPENAI_API_KEY` unset. In `auto` (when no key is configured) or `markdown_only` mode, `scraper-agent` returns Clean Markdown for **Codex CLI to parse using your signed-in ChatGPT account**.
+> - **0-API-Key (Recommended):** Leave `OPENAI_API_KEY` unset. In `auto` (when no key is configured) or `markdown_only` mode, `scraper-agent` returns clean Markdown for **Codex CLI to parse using your signed-in ChatGPT account**.
 > - **Internal Scraper LLM:** Configure `OPENAI_API_KEY` (or `GEMINI_API_KEY` / local `Ollama`) in `.env` or `config.toml` for standalone JSON extraction and CSS selector learning.
 
 ---

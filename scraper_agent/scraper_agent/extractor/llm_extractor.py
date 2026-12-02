@@ -10,11 +10,14 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 import litellm
+from types import SimpleNamespace
+from agent_ai import codex, runtime
+from agent_ai.config import uses_account_model, read_preference, select_model
 
 from scraper_agent.config.settings import Settings, get_settings
 from scraper_agent.auth.redactor import SecretRedactor
 from scraper_agent.extractor.markdown import clean_html
-from scraper_agent.extractor.validation import validate_records
+from scraper_agent.extractor.validation import check_output_schema, normalize_inferred_schema, validate_records
 
 # Disable LiteLLM default feedback/help banner
 litellm.suppress_debug_info = True
@@ -59,10 +62,10 @@ def summarize_llm_error(exc: Exception, model: str) -> str:
         return f"Model '{model}' exceeded its daily free-tier quota (HTTP 429 RESOURCE_EXHAUSTED)."
     if "429" in lower or "rate limit" in lower:
         return f"Model '{model}' hit API rate limit (HTTP 429 Rate Limit)."
-    if any(k in lower for k in ("503", "unavailable", "high demand", "overloaded")):
-        return f"Model '{model}' server is temporarily overloaded (HTTP 503 Unavailable)."
     if "404" in lower or "not found" in lower or "no longer available" in lower:
         return f"Model '{model}' not found or unsupported for the current API key (HTTP 404 Not Found)."
+    if any(k in lower for k in ("503", "unavailable", "high demand", "overloaded")):
+        return f"Model '{model}' server is temporarily overloaded (HTTP 503 Unavailable)."
     if any(k in lower for k in ("401", "403", "api_key_invalid", "invalid api key", "permission_denied", "authentication")):
         return f"Invalid API key or unauthorized access for model '{model}' (HTTP 401/403)."
     if isinstance(exc, asyncio.TimeoutError) or "timeout" in lower:
@@ -71,26 +74,40 @@ def summarize_llm_error(exc: Exception, model: str) -> str:
     return f"Error calling model '{model}': {first_line[:200]}"
 
 
+class LLMModelUnavailableError(RuntimeError):
+    """The configured model cannot be used with the current provider credentials."""
+
+
 class LLMExtractor:
     """Extracts structured JSON records from Markdown/HTML using LiteLLM (Gemini-first)."""
 
     def __init__(self, model: Optional[str] = None, settings: Optional[Settings] = None, redactor: Optional[SecretRedactor] = None) -> None:
+        self.schema_warnings: List[str] = []
         self._redactor = redactor or SecretRedactor()
         self._settings = settings or get_settings()
-        self._model = model or self._settings.resolve_default_model() or "gemini/gemini-2.5-flash"
+        self._model = select_model(model, self._settings.resolve_default_model())
         env_map = {
             "GEMINI_API_KEY": self._settings.gemini_api_key,
             "OPENAI_API_KEY": self._settings.openai_api_key,
             "ANTHROPIC_API_KEY": self._settings.anthropic_api_key,
             "OLLAMA_API_BASE": self._settings.ollama_api_base,
         }
-        for env_key, env_val in env_map.items():
+        for env_key, env_val in ([] if uses_account_model(self._model) else env_map.items()):
             if env_val and not os.environ.get(env_key):
                 os.environ[env_key] = env_val
 
     async def _acompletion_with_retry(self, timeout_s: float = 30.0, **kwargs: Any) -> Any:
         """Call litellm.acompletion with strict per-call timeout and fast backoff on 429/503."""
+        if read_preference().provider == "none":
+            raise codex.AIConnectionError("AI calls are disabled in AI Connection.")
         kwargs["messages"] = self._redactor.redact_data(kwargs.get("messages", []))
+        if uses_account_model(self._model):
+            result = await runtime.complete_json(self._model, kwargs["messages"], timeout_s=max(timeout_s, 180))
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(result.data)))],
+                usage=SimpleNamespace(prompt_tokens=result.prompt_tokens, completion_tokens=result.completion_tokens),
+                _hidden_params={"response_cost": 0.0},
+            )
         delays = (1.5, 3.0)
         kwargs.setdefault("timeout", timeout_s)
         kwargs.setdefault("num_retries", 0)
@@ -103,6 +120,10 @@ class LLMExtractor:
                 last_exc = exc
                 msg = str(exc).lower()
                 reason = self._redactor.redact(summarize_llm_error(exc, model))
+                if any(token in msg for token in ("404", "not found", "no longer available")):
+                    sys.stderr.write(f"  [LLM Error] {reason}\n")
+                    sys.stderr.flush()
+                    raise LLMModelUnavailableError(reason) from exc
                 is_transient = any(
                     tok in msg
                     for tok in ("503", "429", "unavailable", "rate limit", "high demand", "overloaded", "timeout")
@@ -168,10 +189,15 @@ class LLMExtractor:
 
     async def infer_schema(self, prompt: str) -> Dict[str, Any]:
         """Generate a clean JSON Schema from the user's natural language extraction prompt."""
+        self.schema_warnings = []
         sys_msg = (
             "You design concise JSON Schemas for web data extraction. "
-            "Return ONLY valid JSON representing an object with key 'items' (array of objects) "
-            "matching the user's request."
+            "Return a JSON Schema, not example data or a list of field descriptions. "
+            'Use this structure: {"type":"object","properties":{"items":{"type":"array",'
+            '"items":{"type":"object","properties":{"field_name":{"type":["string","null"]}}}}},'
+            '"required":["items"]}. '
+            "Define fields matching the extraction goal. Allow null for missing fields. "
+            "Never invent domain-specific fields or filters absent from the goal."
         )
         resp = await self._acompletion_with_retry(
             timeout_s=15.0,
@@ -188,18 +214,11 @@ class LLMExtractor:
         )
         content = resp.choices[0].message.content or "{}"
         try:
-            return _extract_json_block(content)
-        except Exception:
-            return {
-                "type": "object",
-                "properties": {
-                    "items": {
-                        "type": "array",
-                        "items": {"type": "object", "additionalProperties": True},
-                    }
-                },
-                "required": ["items"],
-            }
+            parsed = _extract_json_block(content)
+        except (ValueError, TypeError):
+            raise ValueError("Schema inference response was not valid JSON.") from None
+        schema, self.schema_warnings = normalize_inferred_schema(parsed)
+        return schema
 
     async def extract(
         self,
@@ -209,6 +228,8 @@ class LLMExtractor:
         schema: Optional[Dict[str, Any]] = None,
         max_chunk_chars: int = 24000,
     ) -> LLMExtractionResult:
+        if schema is not None:
+            check_output_schema(schema)
         chunks = self.chunk_text(markdown, max_chars=max_chunk_chars)
         total_items: List[Dict[str, Any]] = []
         total_prompt_tokens = 0
@@ -258,6 +279,8 @@ class LLMExtractor:
             try:
                 parsed = _extract_json_block(raw_content)
                 if isinstance(parsed, dict) and isinstance(parsed.get("items"), list):
+                    if not parsed['items']:
+                        warnings.append(f'Chunk {idx + 1}: model returned an empty items array.')
                     total_items.extend(
                         [item for item in parsed["items"] if isinstance(item, dict)]
                     )
@@ -287,6 +310,8 @@ class LLMExtractor:
         schema: Optional[Dict[str, Any]] = None,
     ) -> LLMExtractionResult:
         """Vision fallback: extract structured JSON from a page screenshot when text extraction yields nothing."""
+        if schema is not None:
+            check_output_schema(schema)
         b64 = base64.b64encode(screenshot_bytes).decode("ascii")
         schema_instruction = (
             f"Target JSON Schema:\n{json.dumps(schema, ensure_ascii=False)}"

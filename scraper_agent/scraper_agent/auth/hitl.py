@@ -1,15 +1,17 @@
 from __future__ import annotations
 
+import asyncio
 from typing import Awaitable, Callable, Optional, Tuple
 from urllib.parse import urlparse
 
 import pyotp
-from playwright.async_api import BrowserContext, Page
+from playwright.async_api import BrowserContext, Error, Page
 
 from scraper_agent.auth.detector import AuthDetectionResult, AuthDetector
 from scraper_agent.auth.redactor import SecretRedactor
 from scraper_agent.auth.vault import SessionVault
 from scraper_agent.config.models import AuthChallenge, AuthConfig, AuthMode, AuthResolution
+from scraper_agent.browser.policy import origin
 
 AuthCallback = Callable[[AuthChallenge], Awaitable[AuthResolution]]
 
@@ -22,10 +24,60 @@ class AuthHandler:
         vault: SessionVault,
         redactor: SecretRedactor,
         auth_callback: Optional[AuthCallback] = None,
+        auto_resume: bool = True,
+        defer_save: bool = False,
     ) -> None:
         self._vault = vault
         self._redactor = redactor
         self._auth_callback = auth_callback
+        self.save_session_override: Optional[bool] = None
+        self.auto_resume = auto_resume
+        self.defer_save = defer_save
+        self.status_callback: Callable[[], Optional[int]] = lambda: None
+        self._can_reopen = False
+
+    async def _resolve(self, challenge: AuthChallenge, page: Page,
+                       initial_url: Optional[str], auth_config: AuthConfig) -> AuthResolution:
+        if (self.auto_resume and self._can_reopen and not challenge.is_headful
+                and challenge.challenge_type not in {'access_denied', 'origin_approval'}):
+            return AuthResolution(action='request_interactive')
+        if (not self.auto_resume or not challenge.is_headful
+                or challenge.challenge_type in {'access_denied', 'origin_approval'}):
+            return await self._auth_callback(challenge)
+
+        async def watch_login() -> AuthResolution:
+            source = origin(initial_url or page.url)
+            stable = 0
+            while True:
+                await asyncio.sleep(0.5)
+                if page.is_closed():
+                    raise RuntimeError('The sign-in browser was closed before authentication completed.')
+                try:
+                    if origin(page.url) != source:
+                        stable = 0
+                        continue
+                    check = await AuthDetector.inspect(page, status_code=self.status_callback(), initial_url=initial_url)
+                    if check.challenge_type == 'access_denied':
+                        return AuthResolution(action='interactive_done', save_session=auth_config.save_session)
+                    text = (await page.locator('body').inner_text(timeout=1500)).strip()
+                    usable = bool(text) and text.lower() not in {'loading', 'loading...', 'please wait', 'đang tải'}
+                    stable = stable + 1 if not check.required and usable else 0
+                    if stable >= 3:
+                        return AuthResolution(action='interactive_done', save_session=auth_config.save_session)
+                except (Error, PermissionError):
+                    stable = 0  # SSO can replace the execution context between checks.
+
+        manual = asyncio.create_task(self._auth_callback(challenge))
+        automatic = asyncio.create_task(watch_login())
+        try:
+            done, _ = await asyncio.wait({manual, automatic}, return_when=asyncio.FIRST_COMPLETED)
+            # An explicit abort/choice wins if it arrived alongside automatic verification.
+            return manual.result() if manual in done else automatic.result()
+        finally:
+            for task in (manual, automatic):
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(manual, automatic, return_exceptions=True)
 
     @staticmethod
     def domain_for(url: str, auth_config: AuthConfig) -> str:
@@ -70,12 +122,13 @@ class AuthHandler:
 
         # Give SPA (e.g. Firebase Console) a moment to complete OAuth token exchange
         await page.wait_for_timeout(2000)
-        final_check = await AuthDetector.inspect(page, initial_url=initial_url)
+        final_check = await AuthDetector.inspect(page, status_code=self.status_callback(), initial_url=initial_url)
         if final_check.required:
             return False
 
-        if save_session:
-            state = await context.storage_state()
+        self.save_session_override = save_session and auth_config.save_session
+        if self.save_session_override and not self.defer_save:
+            state = await context.storage_state(indexed_db=True)
             self._redactor.add_storage_state(state)
             self._save_state_for_domains(state, domain, initial_url, auth_config)
         return True
@@ -90,18 +143,19 @@ class AuthHandler:
         is_headful: bool = False,
         reopen_headful_cb: Optional[Callable[[str], Awaitable[Page]]] = None,
         initial_url: Optional[str] = None,
+        restore_state_cb: Optional[Callable[[dict, str], Awaitable[Page]]] = None,
+        switch_account_cb: Optional[Callable[[str], Awaitable[Page]]] = None,
     ) -> Tuple[bool, Page]:
         """Attempt to resolve an auth challenge. Returns (resolved, current_page)."""
         if auth_config.mode == AuthMode.NONE:
             return False, page
+        self._can_reopen = reopen_headful_cb is not None
 
         domain = self.domain_for(initial_url or page.url, auth_config)
-        init_domain = urlparse(initial_url).netloc if initial_url else domain
 
         # 1. If credentials were already provided upfront and it's a login form, try filling first
         if (
-            auth_config.mode == AuthMode.CREDENTIALS
-            and detection.challenge_type == "login_form"
+            detection.challenge_type == "login_form"
             and auth_config.username
             and auth_config.password
         ):
@@ -126,7 +180,7 @@ class AuthHandler:
         if not self._auth_callback:
             return False, page
 
-        has_profile = self._vault.has_profile(init_domain) or self._vault.has_profile(domain)
+        has_profile = detection.challenge_type != "access_denied" and self._vault.has_profile(domain)
         challenge = AuthChallenge(
             url=self._redactor.redact(page.url),
             domain=domain,
@@ -136,46 +190,50 @@ class AuthHandler:
             screenshot_path=screenshot_path,
             is_headful=is_headful,
         )
-        resolution = await self._auth_callback(challenge)
+        resolution = await self._resolve(challenge, page, initial_url, auth_config)
 
         if resolution.action == "use_profile":
             state = self._vault.load_storage_state(domain)
+            permission_wall = False
             if state:
-                if state.get("cookies"):
-                    await context.add_cookies(state["cookies"])
-                target_nav = initial_url or page.url
-                await page.goto(target_nav, wait_until="domcontentloaded")
+                if restore_state_cb is not None:
+                    page = await restore_state_cb(state, initial_url or page.url)
+                    context = page.context
+                else:
+                    # Compatibility for callers providing only a Page; native crawls restore a full context.
+                    if state.get("cookies"):
+                        await context.add_cookies(state["cookies"])
+                    await page.goto(initial_url or page.url, wait_until="domcontentloaded")
+                    current_origin = f"{urlparse(page.url).scheme}://{urlparse(page.url).netloc}"
+                    for origin_entry in state.get("origins", []):
+                        if origin_entry.get("origin") == current_origin and origin_entry.get("localStorage"):
+                            await page.evaluate(
+                                """items => {
+                                    for (const item of items) window.localStorage.setItem(item.name, item.value);
+                                }""", origin_entry["localStorage"],
+                            )
+                            await page.reload(wait_until="domcontentloaded")
                 await page.wait_for_timeout(2000)
-                current_origin = f"{urlparse(page.url).scheme}://{urlparse(page.url).netloc}"
-                for origin_entry in state.get("origins", []):
-                    if origin_entry.get("origin") == current_origin and origin_entry.get("localStorage"):
-                        pairs = origin_entry["localStorage"]
-                        await page.evaluate(
-                            """(items) => {
-                                for (const item of items) {
-                                    window.localStorage.setItem(item.name, item.value);
-                                }
-                            }""",
-                            pairs,
-                        )
-                        await page.reload(wait_until="domcontentloaded")
-                        await page.wait_for_timeout(1500)
                 recheck = await AuthDetector.inspect(page, initial_url=initial_url)
                 if not recheck.required:
+                    self.save_session_override = resolution.save_session and auth_config.save_session
                     return True, page
+                permission_wall = recheck.challenge_type == "access_denied"
+                if permission_wall:
+                    detection = recheck
             # Saved profile did not resolve the login wall -> purge stale profile & re-prompt with interactive default
-            self._vault.delete_profile(domain)
-            self._vault.delete_profile(init_domain)
+            if not permission_wall:
+                self._vault.delete_profile(domain)
             challenge = AuthChallenge(
                 url=self._redactor.redact(page.url),
                 domain=domain,
-                reason=f"Saved profile expired or not logged in on this page ({detection.reason})",
+                reason=detection.reason if permission_wall else f"Saved profile expired or not logged in on this page ({detection.reason})",
                 challenge_type=detection.challenge_type,
                 has_saved_profile=False,
                 screenshot_path=screenshot_path,
                 is_headful=is_headful,
             )
-            resolution = await self._auth_callback(challenge)
+            resolution = await self._resolve(challenge, page, initial_url, auth_config)
 
         if resolution.action == "credentials" and resolution.username and resolution.password:
             self._redactor.add_secret(resolution.password)
@@ -195,16 +253,19 @@ class AuthHandler:
                 if verified:
                     return True, page
             # If automated credentials failed (e.g. Google 2FA phone prompt or bot check), offer interactive fallback
+            recheck = await AuthDetector.inspect(page, initial_url=initial_url)
+            if recheck.challenge_type == "access_denied":
+                detection = recheck
             challenge = AuthChallenge(
                 url=self._redactor.redact(page.url),
                 domain=domain,
-                reason="Automated password login incomplete (2FA / Google Prompt or bot check detected). Choose 'interactive' to sign in via the browser window.",
+                reason=detection.reason if detection.challenge_type == "access_denied" else "Automated password login incomplete (2FA / Google Prompt or bot check detected). Choose 'interactive' to sign in via the browser window.",
                 challenge_type=detection.challenge_type,
                 has_saved_profile=False,
                 screenshot_path=screenshot_path,
                 is_headful=is_headful,
             )
-            resolution = await self._auth_callback(challenge)
+            resolution = await self._resolve(challenge, page, initial_url, auth_config)
 
         # If user requested interactive login while running headless, switch to headful and re-prompt
         if resolution.action == "request_interactive":
@@ -221,18 +282,42 @@ class AuthHandler:
                 screenshot_path=screenshot_path,
                 is_headful=is_headful,
             )
-            resolution = await self._auth_callback(challenge)
+            resolution = await self._resolve(challenge, page, initial_url, auth_config)
 
         if resolution.action == "abort":
             return False, page
         if resolution.action == "skip":
             return False, page
 
-        if resolution.action == "interactive_done":
+        for attempt in range(3):
+            if resolution.action == "switch_account":
+                if switch_account_cb is None:
+                    return False, page
+                page = await switch_account_cb(initial_url or page.url)
+                context = page.context
+                is_headful = True
+                resolution = await self._resolve(AuthChallenge(
+                    url=self._redactor.redact(page.url), domain=domain,
+                    reason="Sign in with a Google account authorized for the project, then resume. The previous saved profile is retained until access is verified.",
+                    challenge_type="login_form", is_headful=True,
+                ), page, initial_url, auth_config)
+            if resolution.action != "interactive_done":
+                return False, page
+            if detection.challenge_type == "access_denied" and initial_url:
+                await page.goto(initial_url, wait_until="domcontentloaded")
             verified = await self._finalize_and_save(
                 page, context, domain, initial_url, auth_config, resolution.save_session
             )
-            return verified, page
+            if verified:
+                return True, page
+            recheck = await AuthDetector.inspect(page, initial_url=initial_url)
+            if recheck.challenge_type != "access_denied" or attempt == 2:
+                return False, page
+            detection = recheck
+            resolution = await self._resolve(AuthChallenge(
+                url=self._redactor.redact(page.url), domain=domain, reason=recheck.reason,
+                challenge_type="access_denied", is_headful=is_headful,
+            ), page, initial_url, auth_config)
 
         return False, page
 
@@ -310,6 +395,8 @@ class AuthHandler:
                     'input[autocomplete="one-time-code"]:visible, input[name*="otp" i]:visible, input[name*="code" i]:visible, input[name*="totp" i]:visible'
                 ).first
                 if await otp_loc.count() > 0:
+                    if origin(page.url) not in approved:
+                        return False
                     code = pyotp.TOTP(totp_secret.replace(" ", "")).now()
                     await otp_loc.fill(code)
                     await otp_loc.press("Enter")

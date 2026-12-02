@@ -1,6 +1,6 @@
 # Integrating `analyst-agent` with Claude (Claude Desktop & Claude Code)
 
-> **Path Convention:** Replace `<PATH_TO_VENV>` with `/Users/lampt/Desktop/MyProject/Agent/scraper_agent/.venv` and `<PATH_TO_ANALYST_REPO>` with `/Users/lampt/Desktop/MyProject/Agent/analyst_agent`.
+> **Paths:** Use absolute paths. Replace `<PATH_TO_VENV>` with the virtual environment where `analyst-agent` is installed, and `<PATH_TO_ANALYST_REPO>` with the cloned `analyst_agent` directory.
 
 > **API Key vs. 0-API-Key Mode:**
 > - **0-API-Key:** Omit the `env` block (or pass `mode: "deterministic_only"`). `analyst-agent` executes 0-token cleaning, statistical profiling, Chart Power (`charts_dashboard.html`), Slide Deck (`slide_deck.html`), UI Prototype (`ui_prototype.html`), and Data Bug Doctor (`repaired_data.json`), returning structured JSON for **Claude to analyze using your existing Claude subscription**.
@@ -31,7 +31,7 @@ Add the following block *(omit `env` if using 0-API-Key `deterministic_only` mod
 }
 ```
 
-Restart Claude Desktop to expose `run_end_to_end_pipeline`, `analyze_scraped_data`, `list_data_skills`, `create_custom_data_skill`, and `list_available_scrape_jobs`.
+Restart Claude Desktop to expose `run_end_to_end_pipeline`, `analyze_scraped_data`, `list_data_skills`, `create_custom_data_skill`, `list_available_scrape_jobs`, `preview_repair_draft`, and `apply_repair_draft`.
 
 ---
 

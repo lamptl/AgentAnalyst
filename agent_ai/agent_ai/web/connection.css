@@ -1,0 +1,30 @@
+.ai-trigger, .ai-dialog button, .ai-dialog select, .ai-dialog a { font: inherit; }
+.ai-trigger { color: #e2e8f0; background: #151b24; border: 1px solid #334155; border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.ai-trigger:hover, .ai-dialog button:hover { border-color: #38bdf8; }
+.ai-trigger:focus-visible, .ai-dialog :focus-visible { outline: 2px solid #38bdf8; outline-offset: 3px; }
+.ai-dialog { --ai-surface: #0c1017; --ai-border: #334155; --ai-muted: #94a3b8; color-scheme: dark; color: #e2e8f0; background: var(--ai-surface); border: 1px solid var(--ai-border); border-radius: 12px; padding: 24px; width: min(540px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow-y: auto; margin: auto; font: 14px/1.6 system-ui, sans-serif; }
+.ai-dialog::backdrop { background: #000a; }
+.ai-dialog h2 { font-size: 20px; font-weight: 600; margin: 0; }
+.ai-dialog p { margin: 10px 0; }
+.ai-dialog .ai-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+.ai-dialog .ai-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ai-dialog button, .ai-dialog select { border: 1px solid var(--ai-border); border-radius: 7px; background: #151b24; color: inherit; padding: 8px 12px; cursor: pointer; }
+.ai-dialog button:active { background: #1e293b; }
+.ai-dialog button[aria-pressed="true"] { background: #164e63; border-color: #38bdf8; }
+.ai-dialog button:disabled, .ai-dialog select:disabled { opacity: .5; cursor: default; }
+.ai-dialog .ai-primary { background: #0369a1; border-color: #0284c7; }
+.ai-dialog .ai-primary:hover { background: #075985; }
+.ai-dialog .ai-muted { font-size: 12px; color: var(--ai-muted); }
+.ai-dialog [role="alert"] { color: #fda4af; overflow-wrap: anywhere; }
+.ai-dialog [role="status"] { overflow-wrap: anywhere; }
+.ai-dialog label { display: block; margin-top: 16px; margin-bottom: 5px; }
+.ai-dialog select { width: 100%; }
+.ai-dialog a { color: #7dd3fc; text-decoration: underline; }
+.ai-dialog [hidden] { display: none !important; }
+@media (max-width: 640px) {
+  [data-ai-header] { height: auto; min-height: 56px; flex-wrap: wrap; gap: 8px; padding-top: 10px; padding-bottom: 10px; }
+  [data-ai-header] > div:last-child { flex-wrap: wrap; flex: 1 1 100%; min-width: 0; }
+  [data-ai-header] #jobHistorySelect { max-width: 150px; }
+  [data-ai-header] #keyBadge { max-width: 100%; min-width: 0; }
+  [data-ai-header] #keyText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

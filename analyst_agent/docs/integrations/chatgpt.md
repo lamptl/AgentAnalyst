@@ -1,6 +1,6 @@
 # Integrating `analyst-agent` with OpenAI Codex CLI & ChatGPT
 
-> **Path Convention:** Replace `<PATH_TO_VENV>` with `/Users/lampt/Desktop/MyProject/Agent/scraper_agent/.venv` and `<PATH_TO_ANALYST_REPO>` with `/Users/lampt/Desktop/MyProject/Agent/analyst_agent`.
+> **Paths:** Use absolute paths. Replace `<PATH_TO_VENV>` with the virtual environment where `analyst-agent` is installed, and `<PATH_TO_ANALYST_REPO>` with the cloned `analyst_agent` directory.
 
 > **API Key vs. 0-API-Key Mode (when signed in to Codex CLI with ChatGPT):**
 > - **0-API-Key (Recommended):** Leave `OPENAI_API_KEY` unset. In `auto` (when no key is configured) or `deterministic_only` mode, `analyst-agent` executes 0-token data cleaning, statistics, Chart Power (`charts_dashboard.html`), Slide Deck (`slide_deck.html`), UI Prototype (`ui_prototype.html`), and Data Bug Doctor (`repaired_data.json`), returning structured JSON for **Codex CLI to interpret using your signed-in ChatGPT account**.

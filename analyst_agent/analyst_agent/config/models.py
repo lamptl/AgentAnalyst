@@ -75,6 +75,8 @@ class ReferenceProjectContext(BaseModel):
     key_features: List[str] = Field(default_factory=list)
     key_files: List[str] = Field(default_factory=list)
     raw_excerpts: Dict[str, str] = Field(default_factory=dict)
+    source_matches: Dict[str, List[str]] = Field(default_factory=dict)
+    source_code_excerpts: Dict[str, str] = Field(default_factory=dict)
 
 
 class SkillSpec(BaseModel):
@@ -129,6 +131,7 @@ class SkillOutputResult(BaseModel):
     warnings: List[str] = Field(default_factory=list)
     narrative_origin: Literal["deterministic", "llm"] = "deterministic"
     verification_errors: List[str] = Field(default_factory=list)
+    applicability: Literal["applicable", "not_applicable", "requires_input"] = "applicable"
 
 
 class SpecialistPlan(BaseModel):
@@ -160,6 +163,7 @@ class TrendFinding(BaseModel):
         description="Exact quantitative support from Stage 1 mechanical stats.",
     )
     metric_field: Optional[str] = None
+    metric_scope: Literal["dataset", "evidence"] = "dataset"
     evidence: List[EvidenceRef] = Field(
         default_factory=list,
         description="Mandatory citations pointing to _meta.source_url and item_index.",
@@ -192,6 +196,10 @@ class ActionItem(BaseModel):
     )
     expected_impact: str = ""
     evidence: List[EvidenceRef] = Field(default_factory=list)
+    code_references: List[str] = Field(default_factory=list)
+    verification_status: Literal["unverified", "source_reported", "code_context_available"] = "unverified"
+    hypothesis: Optional[str] = None
+    validation_steps: List[str] = Field(default_factory=list)
 
 
 class VerificationResult(BaseModel):
@@ -208,6 +216,8 @@ class VerificationResult(BaseModel):
     metric_errors: List[str] = Field(default_factory=list)
     unchecked_sections: List[str] = Field(default_factory=list)
     scope: str = "Citation pairs, supplied hashes, exact excerpts and declared statistics; narrative meaning is not verified."
+    goal_status: Literal["not_assessed", "partial", "supported"] = "not_assessed"
+    goal_gaps: List[str] = Field(default_factory=list)
 
 
 class AnalystJobEvent(BaseModel):
@@ -250,6 +260,13 @@ class EmbeddedScrapeTaskConfig(BaseModel):
     headless: bool = True
     use_cache: bool = True
     llm_model: Optional[str] = None
+
+
+class RemediationOptions(BaseModel):
+    model_config = {"extra": "forbid"}
+    test_commands: List[str] = Field(default_factory=list, max_length=10)
+    group_ids: List[str] = Field(default_factory=list, max_length=20)
+    max_groups: int = Field(default=3, ge=1, le=20)
 
 
 class AnalysisRequest(BaseModel):
@@ -303,6 +320,7 @@ class AnalysisRequest(BaseModel):
     )
     llm_model: Optional[str] = None
     scenario_metric: Optional[str] = None
+    remediation: Optional[RemediationOptions] = None
     export_formats: List[Literal["json", "markdown", "html", "csv"]] = Field(
         default_factory=lambda: ["json", "markdown", "html", "csv"]
     )
@@ -425,6 +443,7 @@ class PipelineTaskRequest(BaseModel):
     max_self_healing_rounds: int = Field(default=2, ge=0, le=5)
     llm_model: Optional[str] = None
     scenario_metric: Optional[str] = None
+    remediation: Optional[RemediationOptions] = None
     export_formats: List[Literal["json", "markdown", "html", "csv"]] = Field(
         default_factory=lambda: ["json", "markdown", "html", "csv"]
     )

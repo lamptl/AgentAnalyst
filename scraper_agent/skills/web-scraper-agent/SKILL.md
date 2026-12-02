@@ -8,7 +8,7 @@ description: AI Web Browser Scraping Agent skill. Use when an AI agent or user w
 Use this skill to delegate web scraping tasks to the `scraper-agent` CLI, MCP server, or REST API.
 
 ## Capabilities
-- **0-API-Key Modes**: Supports `markdown_only` (returns Clean Markdown so the host AI can extract directly using its own model) and `css` (CSS selector extraction), plus `auto` (falls back cleanly to `markdown_only` when no external LLM key is configured).
+- **0-API-Key Modes**: Supports `markdown_only` (returns clean Markdown so the host AI can extract directly using its own model) and `css` (CSS selector extraction), plus `auto` (falls back cleanly to `markdown_only` when no external LLM key is configured).
 - **Multi-page & Pagination**: Supports `auto`, `url_pattern` (`?page={page}`), `click_selector`, and `infinite_scroll`, plus `max_pages`, `max_items`, and `page_numbers`.
 - **Smart Authentication (HITL) & Multi-User**: Detects login walls, 401/403, 2FA, and CAPTCHAs; uses ephemeral job contexts and encrypted account snapshots; raw page cache is limited to unauthenticated `auth=none` jobs.
 - **Comprehensive Reports**: Exports `data.json`, `data.csv`, `report.md`, and `report.html` with token/cost telemetry and screenshots.
@@ -19,7 +19,7 @@ Ensure the project virtual environment is activated or use `.venv/bin/scraper-ag
 
 ### Option 1: Non-interactive CLI (JSON output for Agents / `npx` wrappers)
 ```bash
-# Host AI extracts from returned Clean Markdown (0 external API key required):
+# Host AI extracts from returned clean Markdown (0 external API key required):
 scraper-agent run \
   --url "https://example.com/list" \
   --extract-mode markdown_only \

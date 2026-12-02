@@ -1,7 +1,7 @@
 {
   "name": "web-scraper-agent",
   "version": "0.1.0",
-  "description": "NPX wrapper for AI Web Browser Scraping Agent (CLI Wizard, Web UI, JSON API, MCP Server)",
+  "description": "Node.js command-line wrapper for the Python Web Scraper Agent",
   "bin": {
     "web-scraper-agent": "./bin/cli.js"
   },

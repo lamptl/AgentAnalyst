@@ -17,23 +17,50 @@ def origin(url: str) -> str:
     return f"{parsed.scheme.lower()}://{host}:{port}"
 
 
+class UnapprovedOriginError(PermissionError):
+    """A navigation may be retried only after explicit approval of this origin."""
+
+    def __init__(self, target: str) -> None:
+        self.origin = target
+        super().__init__(
+            f"Navigation to an unapproved origin was blocked: {target}. "
+            "If this is your trusted sign-in provider, add that origin to auth.allowed_origins "
+            "(scraper) or auth_allowed_origins (analyst scrape task)."
+        )
+
+
+class AuthenticatedResourceOriginError(UnapprovedOriginError):
+    def __init__(self, target: str) -> None:
+        self.origin = target
+        PermissionError.__init__(self,
+            f"Authenticated application API origin requires approval: {target}. "
+            "Approve this exact origin only if it is trusted by the source application, "
+            "or configure auth.allowed_origins before retrying.")
+
+
 class NavigationPolicy:
-    def __init__(self, seeds: Iterable[str], auth_origins: Iterable[str] = (), allowed_networks: Iterable[str] = ()) -> None:
+    def __init__(self, seeds: Iterable[str], auth_origins: Iterable[str] = (), allowed_networks: Iterable[str] = (), auto_approve: bool = False) -> None:
         self.origins: Set[str] = {origin(str(url)) for url in [*seeds, *auth_origins]}
         # Permit the usual same-host HTTP -> HTTPS upgrade, never the downgrade.
         self.origins.update(value.replace("http://", "https://").rsplit(":", 1)[0] + ":443"
                             for value in list(self.origins) if value.startswith("http://") and value.endswith(":80"))
         self.networks = [ipaddress.ip_network(value) for value in allowed_networks]
         self.violations: List[str] = []
+        self.auto_approve = auto_approve
+        # Application-generated auth may follow the browser. Configured headers are origin-bound.
+        self.extra_header_origins = set(self.origins)
 
     def check_origin(self, url: str, top_level: bool = True) -> str:
         target = origin(url)
-        if top_level and target not in self.origins:
-            raise PermissionError("Navigation to an unapproved origin was blocked.")
+        if top_level and target not in self.origins and not self.auto_approve:
+            raise UnapprovedOriginError(target)
         return target
 
     def credentials_allowed(self, url: str) -> bool:
         return self.check_origin(url, top_level=False) in self.origins
+
+    def extra_headers_allowed(self, url: str) -> bool:
+        return origin(url) in self.extra_header_origins
 
     async def validate(self, url: str, top_level: bool = True) -> None:
         self.check_origin(url, top_level)
@@ -50,3 +77,5 @@ class NavigationPolicy:
         if not addresses or any(not address.is_global and not any(address in net for net in self.networks if address.version == net.version)
                                 for address in addresses):
             raise PermissionError("Private, loopback, link-local and reserved destinations are blocked by network policy.")
+        if self.auto_approve:
+            self.origins.add(origin(url))

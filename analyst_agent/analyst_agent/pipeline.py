@@ -57,6 +57,7 @@ class TaskManagerAgent:
         scraper_agent_instance: Optional[Any] = None,
         step_callback: Optional[StepEventCallback] = None,
         event_callback: Optional[AnalystEventCallback] = None,
+        scrape_auth_callback: Optional[Callable[[Any], Awaitable[Any]]] = None,
     ) -> None:
         self._settings = settings or get_analyst_settings()
         self._settings.ensure_dirs()
@@ -64,6 +65,7 @@ class TaskManagerAgent:
         self._scraper_agent = scraper_agent_instance
         self._step_cb = step_callback
         self._event_cb = event_callback
+        self._scrape_auth_cb = scrape_auth_callback
 
     async def _notify_step(self, step: TaskStepRecord) -> None:
         if self._step_cb is not None:
@@ -85,7 +87,7 @@ class TaskManagerAgent:
                 PaginationMode,
             )
 
-            scraper = self._scraper_agent or WebScrapingAgent()
+            scraper = self._scraper_agent or WebScrapingAgent(auth_callback=self._scrape_auth_cb)
             req = CrawlJobRequest(
                 urls=[url],  # type: ignore[arg-type]
                 auth=AuthConfig(mode=AuthMode.AUTO),
@@ -186,10 +188,14 @@ class TaskManagerAgent:
 
                     async def _on_scraper_ev(sev: Any) -> None:
                         if self._event_cb:
+                            source_type = getattr(sev, "event_type", "progress")
+                            is_error = source_type in {"failed", "page_error"}
+                            is_warning = source_type in {"warning", "timeout"}
                             await self._event_cb(
                                 AnalystJobEvent(
                                     stage="stage1_scraper",
-                                    event_type="progress",
+                                    event_type="error" if is_error else "warning" if is_warning else "progress",
+                                    level="error" if is_error else "warning" if is_warning else "info",
                                     message=f"[{st_cfg.task_label}] {getattr(sev, 'message', str(sev))}",
                                 )
                             )
@@ -229,13 +235,18 @@ class TaskManagerAgent:
                         ),
                         export_formats=["json", "csv", "markdown", "html"],
                     )
-                    scraper = self._scraper_agent or WebScrapingAgent(event_callback=_on_scraper_ev)
+                    scraper = self._scraper_agent or WebScrapingAgent(
+                        event_callback=_on_scraper_ev, auth_callback=self._scrape_auth_cb,
+                    )
                     sub_job_id = f"scrape_{task_id}" if len(effective_scrape_tasks) == 1 else f"scrape_{task_id}_{t_idx}"
                     crawl_report = await scraper.run(crawl_req, job_id=sub_job_id)
                     scrape_status = getattr(crawl_report, "status", "completed")
                     scrape_status = getattr(scrape_status, "value", scrape_status)
                     if scrape_status == "failed":
-                        raise RuntimeError("Scraper returned failed status.")
+                        details = list(dict.fromkeys(
+                            getattr(crawl_report, "errors", []) + getattr(crawl_report, "warnings", [])
+                        ))
+                        raise RuntimeError("Scraper returned failed status. " + " | ".join(details[:4]))
                     if scrape_status != "completed" or getattr(crawl_report, "errors", []) or getattr(crawl_report, "warnings", []):
                         errors.append(f"Scrape task {t_idx} returned partial results or warnings.")
                     scraped_job_ids.append(crawl_report.job_id)
@@ -327,10 +338,12 @@ class TaskManagerAgent:
             llm_model=request.llm_model,
             export_formats=request.export_formats,
             scenario_metric=request.scenario_metric,
+            remediation=request.remediation,
         )
 
         try:
-            analysis_report = await analyst.run(analysis_req, analysis_id=f"analysis_{task_id}", upstream_warnings=errors)
+            analysis_id = task_id if task_id.startswith("analysis_") else f"analysis_{task_id}"
+            analysis_report = await analyst.run(analysis_req, analysis_id=analysis_id, upstream_warnings=errors)
         except Exception as exc:
             steps[active_idx].duration_s += time.monotonic() - stage_started
             steps[active_idx].status = TaskStepStatus.FAILED

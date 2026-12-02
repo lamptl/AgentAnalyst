@@ -2,7 +2,7 @@
 
 > **Prerequisites:** Ensure the virtual environment is set up (see [README.md](../README.md)). The CLI binary `analyst-agent` and MCP binary `analyst-agent-mcp` are installed in `.venv/bin/`.
 
-> **0-API-Key Mode:** To use your host AI's existing model/subscription (Antigravity, Claude, Codex, Cursor) without configuring a separate API key for `analyst-agent`, leave the key unset (`auto` automatically switches to `deterministic_only`) or pass `mode="deterministic_only"`. All **12+ Data Processing Skills** (`chart_power`, `slide_deck_builder`, `ui_ux_designer`, `data_bug_doctor`, `forecast_prediction`, `project_improver`, etc.) still execute deterministically and generate interactive HTML/JSON deliverables at 0 token cost!
+> **Without an API key:** Leave provider credentials unset to let `auto` select `deterministic_only`, or pass `mode="deterministic_only"` explicitly. Built-in skills produce reports and HTML/JSON artifacts without LLM calls. The `forecast_prediction` skill requires an explicit `scenario_metric` and reports descriptive quartiles. Your host AI can interpret the returned data using its existing model.
 
 | AI Platform | Integration Method | API Key (if using internal LLM) | Guide |
 | :--- | :--- | :--- | :--- |

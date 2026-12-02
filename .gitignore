@@ -1,0 +1,5 @@
+/.agent_ai/
+**/__pycache__/
+**/*.egg-info/
+**/node_modules/
+/agent_ai/antigravity-runtime/

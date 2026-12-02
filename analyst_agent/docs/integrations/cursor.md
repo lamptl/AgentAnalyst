@@ -1,6 +1,6 @@
 # Integrating `analyst-agent` with Cursor
 
-> **Path Convention:** Replace `<PATH_TO_VENV>` with `/Users/lampt/Desktop/MyProject/Agent/scraper_agent/.venv` and `<PATH_TO_ANALYST_REPO>` with `/Users/lampt/Desktop/MyProject/Agent/analyst_agent`.
+> **Paths:** Use absolute paths. Replace `<PATH_TO_VENV>` with the virtual environment where `analyst-agent` is installed, and `<PATH_TO_ANALYST_REPO>` with the cloned `analyst_agent` directory.
 
 > **API Key vs. 0-API-Key Mode:**
 > - **0-API-Key:** Omit the `env` block (or call tools with `mode: "deterministic_only"`) to run 0-token mechanical cleaning, statistics, Chart Power (`charts_dashboard.html`), Slide Deck (`slide_deck.html`), UI Prototype (`ui_prototype.html`), and Data Bug Doctor (`repaired_data.json`) directly for Cursor.
@@ -57,7 +57,7 @@ Create or edit `.cursor/mcp.json` (project-scoped) or `~/.cursor/mcp.json` (glob
 ## Option 3: CLI Usage in Cursor Terminal / Agent Mode
 
 ```bash
-# List all 12+ skills
+# List all 13 skills
 <PATH_TO_VENV>/bin/analyst-agent skills
 
 # Run selected skills on a dataset and return JSON
@@ -72,5 +72,5 @@ Create or edit `.cursor/mcp.json` (project-scoped) or `~/.cursor/mcp.json` (glob
 
 ## Activation & Verification
 1. Open **Cursor Settings -> Features -> MCP Servers** and click **Refresh** next to `data-analyst-agent`.
-2. Verify the green indicator and 5 available tools: `run_end_to_end_pipeline`, `analyze_scraped_data`, `list_data_skills`, `create_custom_data_skill`, `list_available_scrape_jobs`.
+2. Verify the green indicator and 7 available tools: `run_end_to_end_pipeline`, `analyze_scraped_data`, `list_data_skills`, `create_custom_data_skill`, `list_available_scrape_jobs`, `preview_repair_draft`, `apply_repair_draft`.
 3. Test in Composer/Chat: *"Use `run_end_to_end_pipeline` to scrape https://books.toscrape.com/ (2 pages) and run `chart_power`, `slide_deck_builder`, and `trend_analysis`."*

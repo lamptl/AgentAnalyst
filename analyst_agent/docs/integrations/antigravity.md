@@ -1,6 +1,6 @@
 # Integrating `analyst-agent` with Google Antigravity
 
-> **Path Convention:** Replace `<PATH_TO_VENV>` with `/Users/lampt/Desktop/MyProject/Agent/scraper_agent/.venv` (or `<PATH_TO_ANALYST_REPO>/.venv` if using a dedicated venv) and `<PATH_TO_ANALYST_REPO>` with `/Users/lampt/Desktop/MyProject/Agent/analyst_agent`.
+> **Paths:** Use absolute paths. Replace `<PATH_TO_VENV>` with the virtual environment where `analyst-agent` is installed, and `<PATH_TO_ANALYST_REPO>` with the cloned `analyst_agent` directory.
 
 > **API Key vs. 0-API-Key Mode:**
 > - **0-API-Key (Recommended for Skill/MCP):** Omit `GEMINI_API_KEY` (or pass `mode: "deterministic_only"`). `analyst-agent` runs 0-token mechanical cleaning, statistics, Chart Power (`charts_dashboard.html`), Slide Deck (`slide_deck.html`), UI Prototype (`ui_prototype.html`), and Data Bug Doctor (`repaired_data.json`), returning structured JSON so **Antigravity can synthesize deeper commentary with its own built-in model**.
@@ -43,11 +43,13 @@ Add `data-analyst-agent` to `~/.gemini/config/mcp_config.json` *(omit the `env` 
 ```
 
 ### Exposed MCP Tools
-- `run_end_to_end_pipeline`: Scrapes target `urls` (and/or loads `existing_data_sources`), runs any combination of 12+ `skills`, compares with `reference_project_path`, verifies `_meta.source_url` citations, and exports reports.
+- `run_end_to_end_pipeline`: Scrapes target `urls` (and/or loads `existing_data_sources`), runs any combination of 13 `skills`, compares with `reference_project_path`, verifies `_meta.source_url` citations, and exports reports.
 - `analyze_scraped_data`: Runs multiple `skills` on existing `data.json`, `.csv`, `.jsonl`, or `.md` files.
-- `list_data_skills`: Lists all 12+ built-in and custom skills.
+- `list_data_skills`: Lists all 13 built-in and custom skills.
 - `create_custom_data_skill`: Creates and saves a new custom skill.
 - `list_available_scrape_jobs`: Lists scraped datasets ready for analysis.
+- `preview_repair_draft`: Inspects the exact repair diff, revision hash, and test logs for an `isolated_bugfix` draft.
+- `apply_repair_draft`: Applies an explicitly user-approved repair draft revision to the target project.
 
 ---
 
@@ -61,7 +63,7 @@ Antigravity can invoke the CLI directly with `--json`:
   --source "../scraper_agent/outputs/<job_id>" \
   --skills "executive_report,trend_analysis,forecast_prediction,chart_power,data_bug_doctor,ui_ux_designer,project_improver,slide_deck_builder" \
   --ref-project "../scraper_agent" \
-  --goal "Phân tích xu hướng, vẽ biểu đồ, làm slide, thiết kế UI và đề xuất cải tiến" \
+  --goal "Analyze trends, create charts and presentation slides, design a UI prototype, and recommend improvements" \
   --json
 
 # Or run End-to-End Task Manager Pipeline (Scrape + Multi-Skill Analyze)

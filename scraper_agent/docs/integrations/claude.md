@@ -3,7 +3,7 @@
 > **Path Convention:** Replace `<PATH_TO_REPO>` with the absolute path to your cloned `scraper_agent` directory (run `pwd` inside the repo). On Windows, use `<PATH_TO_REPO>\.venv\Scripts\scraper-agent.exe`.
 
 > **API Key vs. 0-API-Key Mode:**
-> - **0-API-Key:** Omit the `env` block (or pass `extract_mode: "markdown_only"`). `scraper-agent` returns Clean Markdown for **Claude to parse using your existing Claude subscription**.
+> - **0-API-Key:** Omit the `env` block (or pass `extract_mode: "markdown_only"`). `scraper-agent` returns clean Markdown for **Claude to parse using your existing Claude subscription**.
 > - **Internal Scraper LLM:** Provide `ANTHROPIC_API_KEY` and `SCRAPER_LLM_MODEL=anthropic/claude-3-5-sonnet-latest` for automated JSON extraction and CSS selector learning.
 
 ---

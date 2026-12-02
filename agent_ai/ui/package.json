@@ -1,0 +1,11 @@
+{
+  "name": "agent-workbench-ui",
+  "private": true,
+  "scripts": {
+    "build": "tailwindcss -c tailwind.config.cjs -i utilities.css -o ../agent_ai/web/utilities.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17",
+    "axe-core": "4.10.3"
+  }
+}

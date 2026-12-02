@@ -41,6 +41,7 @@ class JobStatus(str, Enum):
     PARTIAL = "partial"
     FAILED = "failed"
     TIMEOUT = "timeout"
+    CANCELLED = "cancelled"
 
 
 class AuthConfig(BaseModel):
@@ -124,18 +125,22 @@ class AuthChallenge(BaseModel):
     url: str
     domain: str
     reason: str
-    challenge_type: Literal["login_form", "http_auth", "captcha", "otp_2fa", "unknown"]
+    challenge_type: Literal["login_form", "http_auth", "captcha", "otp_2fa", "unknown", "origin_approval", "access_denied"]
     has_saved_profile: bool = False
     screenshot_path: Optional[str] = None
     is_headful: bool = False
+    origin_purpose: Optional[Literal["navigation", "api"]] = None
+    requested_origins: List[str] = Field(default_factory=list)
+    source_origin: Optional[str] = None
 
 
 class AuthResolution(BaseModel):
-    action: Literal["use_profile", "credentials", "request_interactive", "interactive_done", "skip", "abort"]
+    action: Literal["use_profile", "credentials", "request_interactive", "interactive_done", "skip", "abort", "approve_origin", "switch_account"]
     username: Optional[str] = None
     password: Optional[str] = None
     totp_secret: Optional[str] = None
     save_session: bool = True
+    remember_origins: bool = False
 
 
 ExtractionMethodType = Literal["llm", "llm_vision", "deterministic", "cache", "markdown_only", "none"]

@@ -7,11 +7,30 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
+os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 import litellm
 
 from analyst_agent.config.settings import AnalystSettings, get_analyst_settings
+from agent_ai import codex, runtime
+from agent_ai.config import uses_account_model, read_preference, select_model
 
 litellm.suppress_debug_info = True
+
+
+def fallback_reason(exc: Exception) -> str:
+    """Classify provider failures without copying credentials, prompts, or response bodies."""
+    detail = str(exc).casefold()
+    for pattern, reason in (
+        (r"\b404\b|notfound|not found", "model or endpoint unavailable"),
+        (r"\b401\b|\b403\b|authenticationerror|invalid.api.key", "provider authentication or authorization failed"),
+        (r"\b429\b|rate.limit|quota", "provider rate limit or quota exceeded"),
+        (r"timeout|timed out", "provider timeout"),
+        (r"json|validation|schema", "provider response did not match the required format"),
+        (r"connection|network|dns", "provider connection failed"),
+    ):
+        if re.search(pattern, detail):
+            return f"{type(exc).__name__}: {reason}"
+    return f"{type(exc).__name__}: provider or response failure; inspect local diagnostics"
 
 
 @dataclass
@@ -64,14 +83,14 @@ class AnalystLLMClient:
 
     def __init__(self, model: Optional[str] = None, settings: Optional[AnalystSettings] = None) -> None:
         self._settings = settings or get_analyst_settings()
-        self._model = model or self._settings.resolve_default_model() or "gemini/gemini-2.5-flash"
+        self._model = select_model(model, self._settings.resolve_default_model())
         env_map = {
             "GEMINI_API_KEY": self._settings.gemini_api_key,
             "OPENAI_API_KEY": self._settings.openai_api_key,
             "ANTHROPIC_API_KEY": self._settings.anthropic_api_key,
             "OLLAMA_API_BASE": self._settings.ollama_api_base,
         }
-        for k, v in env_map.items():
+        for k, v in ([] if uses_account_model(self._model) else env_map.items()):
             if v and not os.environ.get(k):
                 os.environ[k] = v
 
@@ -85,6 +104,15 @@ class AnalystLLMClient:
         user_prompt: str,
         timeout_s: float = 35.0,
     ) -> LLMCallResult:
+        if read_preference().provider == "none":
+            raise codex.AIConnectionError("AI calls are disabled in AI Connection.")
+        if uses_account_model(self._model):
+            result = await runtime.complete_json(self._model, [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ], timeout_s=max(timeout_s, 180))
+            return LLMCallResult(data=result.data, prompt_tokens=result.prompt_tokens,
+                                 completion_tokens=result.completion_tokens)
         kwargs: Dict[str, Any] = {
             "model": self._model,
             "messages": [

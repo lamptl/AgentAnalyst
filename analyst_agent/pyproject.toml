@@ -5,10 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "analyst-agent"
 version = "0.1.0"
-description = "Autonomous Multi-Agent Data Refinery, Trend Analyst, Reference Project Comparator & Grounded Verifier"
+description = "Data preparation, multi-skill analysis, reference project comparison, and source integrity checks"
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
+    "agent-ai>=0.1.0",
     "litellm>=1.45.0",
     "pydantic>=2.7.0",
     "pydantic-settings>=2.2.0",

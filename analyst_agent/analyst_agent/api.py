@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import re
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
@@ -23,6 +24,7 @@ from analyst_agent.config.models import (
     PipelineTaskRequest,
     PipelineTaskResult,
     SkillSpec,
+    RemediationOptions,
     TaskStepRecord,
     TaskStepStatus,
 )
@@ -32,8 +34,33 @@ from analyst_agent.skills_engine.registry import SkillRegistry
 from analyst_agent.tools import get_analyst_tool_schemas
 from analyst_agent.security import allowed_path
 from analyst_agent.http_security import ARTIFACT_CSP, COOKIE_NAME, SESSION_TOKEN, access_error
+from analyst_agent.remediation import RepairDrafts, RepairConflict
+from analyst_agent.reference_projects import reference_roots, grant_reference_project
+from agent_ai.api import create_ai_router, require_local, is_local
+from agent_ai.codex import CodexAccount
+from agent_ai.gemini import GeminiAccount
+from agent_ai.config import uses_account_model, read_preference
+from agent_ai.jobs import stream_job_messages
+
+ai_account = CodexAccount()
+gemini_account = GeminiAccount()
+
+
+@asynccontextmanager
+async def lifespan(app):
+    try:
+        yield
+    finally:
+        tasks = [rt.task for rt in JOBS.values() if rt.task and not rt.task.done()]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await ai_account.close()
+        await gemini_account.close()
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="AI Multi-Skill Data Analyst & Improvement Agent API",
     version="0.1.0",
     description="Standalone REST + WebSocket API & Web Workbench for Multi-Skill Data Processing, Embedded Scraper Configs, Browser File Uploads & Real-Time Progress Monitoring",
@@ -41,6 +68,9 @@ app = FastAPI(
 
 settings = get_analyst_settings()
 settings.ensure_dirs()
+app.include_router(create_ai_router(ai_account, gemini_account, settings_provider=lambda: settings))
+
+
 app.mount("/outputs", StaticFiles(directory=str(settings.output_dir)), name="outputs")
 
 @app.middleware("http")
@@ -64,7 +94,7 @@ async def secure_http(request: Request, call_next):
 
 
 def _source_path(value: str, reference: bool = False) -> str:
-    roots = settings.allowed_reference_roots if reference else settings.source_roots()
+    roots = reference_roots(settings) if reference else settings.source_roots()
     try:
         target = allowed_path(value, roots)
     except PermissionError as exc:
@@ -87,6 +117,32 @@ class BrowserFileUploadPayload(BaseModel):
 
     filename: str
     content: str
+
+
+class ReferenceProjectGrant(BaseModel):
+    model_config = {"extra": "forbid"}
+    path: str = Field(min_length=1, max_length=4096)
+    confirm: bool = False
+
+
+class ScrapeAuthResolution(BaseModel):
+    action: Literal["use_profile", "credentials", "request_interactive", "interactive_done", "skip", "abort", "approve_origin", "switch_account"]
+    username: Optional[str] = None
+    password: Optional[str] = None
+    totp_secret: Optional[str] = None
+    save_session: bool = True
+    remember_origins: bool = False
+
+
+class ClearStorageRequest(BaseModel):
+    model_config = {'extra': 'forbid'}
+    confirm: bool = False
+
+
+class ApplyRepairRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    confirm: bool
+    revision: str = Field(min_length=64, max_length=64, pattern=r"^[a-f0-9]+$")
 
 
 class UnifiedWorkbenchJobRequest(BaseModel):
@@ -127,6 +183,7 @@ class UnifiedWorkbenchJobRequest(BaseModel):
     max_self_healing_rounds: int = Field(default=2, ge=0, le=5)
     llm_model: Optional[str] = None
     scenario_metric: Optional[str] = None
+    remediation: Optional[RemediationOptions] = None
 
 
 def _default_pipeline_steps() -> List[TaskStepRecord]:
@@ -152,6 +209,9 @@ class AnalystJobRuntime:
         self.report: Optional[AnalysisReport] = None
         self.pipeline_result: Optional[PipelineTaskResult] = None
         self.subscribers: List[asyncio.Queue[Dict[str, Any]]] = []
+        self.pending_auth_challenge: Optional[Dict[str, Any]] = None
+        self.auth_future: Optional[asyncio.Future] = None
+        self.task: Optional[asyncio.Task] = None
 
     async def broadcast(self, payload: Dict[str, Any]) -> None:
         for q in list(self.subscribers):
@@ -160,12 +220,13 @@ class AnalystJobRuntime:
 
 MAX_JOBS = 100
 JOBS: Dict[str, AnalystJobRuntime] = {}
+STORAGE_CLEARING = False
 
 
 def _evict_old_jobs() -> None:
     if len(JOBS) < MAX_JOBS:
         return
-    terminal = {"completed", "completed_with_warnings", "failed"}
+    terminal = {"completed", "completed_with_warnings", "failed", "cancelled"}
     for jid in list(JOBS.keys()):
         if JOBS[jid].status in terminal:
             JOBS.pop(jid, None)
@@ -186,6 +247,10 @@ def _discover_scrape_jobs() -> List[Dict[str, Any]]:
         for sub in sorted(base.iterdir(), reverse=True):
             data_json = sub / "data.json"
             if sub.is_dir() and data_json.exists():
+                try:
+                    allowed_path(str(data_json), settings.source_roots())
+                except PermissionError:
+                    continue
                 resolved = str(data_json.resolve())
                 if resolved not in seen_paths:
                     seen_paths.add(resolved)
@@ -206,7 +271,7 @@ async def tools_schema() -> List[Dict[str, Any]]:
 
 
 @app.get("/api/config/defaults")
-async def config_defaults() -> Dict[str, Any]:
+async def config_defaults(http_request: Request = None) -> Dict[str, Any]:
     default_model = settings.resolve_default_model()
     available_models = await settings.fetch_live_models()
     if default_model and default_model not in available_models:
@@ -215,6 +280,7 @@ async def config_defaults() -> Dict[str, Any]:
     workspace_root = str(Path(__file__).resolve().parents[2])
     return {
         "has_llm_key": default_model is not None,
+        "can_normalize": is_local(http_request),
         "default_mode": settings.resolve_default_analysis_mode(),
         "default_model": default_model or "",
         "available_models": available_models,
@@ -222,6 +288,7 @@ async def config_defaults() -> Dict[str, Any]:
         "available_scrape_jobs": _discover_scrape_jobs(),
         "workspace_root": str(settings.data_dir / "uploads"),
         "allowed_source_roots": [str(p.expanduser().resolve()) for p in settings.source_roots()],
+        "allowed_reference_roots": [str(p) for p in reference_roots(settings)],
     }
 
 
@@ -285,14 +352,37 @@ async def upload_external_source(payload: BrowserFileUploadPayload) -> Dict[str,
     }
 
 
+@app.post("/api/reference-projects")
+async def allow_reference_project(payload: ReferenceProjectGrant, http_request: Request) -> Dict[str, Any]:
+    try:
+        require_local(http_request)
+    except HTTPException:
+        raise HTTPException(status_code=403, detail="Add project access from a local browser on this host. Remote deployments must configure ANALYST_ALLOWED_REFERENCE_ROOTS.") from None
+    if not payload.confirm:
+        raise HTTPException(status_code=400, detail="Confirm access to this project folder before adding it.")
+    try:
+        target = grant_reference_project(settings, payload.path)
+    except FileNotFoundError:
+        raise HTTPException(status_code=400, detail="Project folder not found. Check the path on the host running Analyst.") from None
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except OSError:
+        raise HTTPException(status_code=400, detail="Unable to access the project folder or save its permission. Check folder permissions.") from None
+    return {"path": str(target), "roots": [str(path) for path in reference_roots(settings)]}
+
+
 @app.get("/api/fs/browse")
 async def browse_local_filesystem(
     path: Optional[str] = Query(default=None, description="Directory path to list"),
+    purpose: Literal["source", "reference"] = "source",
 ) -> Dict[str, Any]:
     """Browse local directories and data files (.json, .csv, .jsonl, .md) from the Web UI."""
-    roots = settings.source_roots()
-    default_root = settings.data_dir / "uploads"
-    default_root.mkdir(parents=True, exist_ok=True)
+    roots = reference_roots(settings) if purpose == "reference" else settings.source_roots()
+    if not roots:
+        raise HTTPException(status_code=403, detail="No reference projects added yet. Enter your project folder below and select Allow and select project.")
+    default_root = roots[0] if purpose == "reference" else settings.data_dir / "uploads"
+    if purpose == "source":
+        default_root.mkdir(parents=True, exist_ok=True)
     try:
         target = allowed_path(path or str(default_root), roots)
     except PermissionError as exc:
@@ -322,7 +412,7 @@ async def browse_local_filesystem(
                         "is_scrape_job": has_data_json,
                     }
                 )
-            elif item.is_file() and item.suffix.lower() in allowed_exts:
+            elif purpose == "source" and item.is_file() and item.suffix.lower() in allowed_exts:
                 entries.append(
                     {
                         "name": item.name,
@@ -342,12 +432,63 @@ async def browse_local_filesystem(
         "current_path": str(target.resolve()),
         "parent_path": parent_path,
         "entries": entries[:150],
+        "roots": [str(root.expanduser().resolve()) for root in roots],
     }
+
+
+def _read_saved_analysis(directory: Path) -> Optional[Dict[str, Any]]:
+    import json
+    try:
+        report_file = directory / "analysis.json"
+        if report_file.is_file():
+            raw = json.loads(report_file.read_text(encoding="utf-8"))
+        else:
+            raw = json.loads((directory / "task_manifest.json").read_text(encoding="utf-8")).get("analysis_report")
+        return raw if isinstance(raw, dict) else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _discover_saved_analyses(limit: int = 30) -> List[Dict[str, Any]]:
+    """Discover completed analysis reports saved under settings.output_dir so history survives restarts."""
+    out_dir = settings.output_dir
+    if not out_dir.exists() or not out_dir.is_dir():
+        return []
+    candidates = [
+        sub for sub in out_dir.iterdir()
+        if sub.is_dir() and re.fullmatch(r"analysis_[a-zA-Z0-9_-]+", sub.name)
+        and ((sub / "analysis.json").is_file() or (sub / "task_manifest.json").is_file())
+    ]
+    candidates.sort(key=lambda d: d.stat().st_mtime, reverse=True)
+    discovered: List[Dict[str, Any]] = []
+    for sub in candidates[:limit]:
+        job_id = sub.name[len("analysis_"):] if sub.name.startswith("analysis_analysis_") else sub.name
+        if job_id in JOBS:
+            continue
+        raw = _read_saved_analysis(sub)
+        if raw is None:
+            continue
+        mtime = datetime.fromtimestamp(sub.stat().st_mtime, tz=timezone.utc).isoformat()
+        discovered.append(
+            {
+                "job_id": job_id,
+                "status": raw.get("status", "completed"),
+                "progress_pct": 100,
+                "goal": raw.get("goal", ""),
+                "skills": raw.get("selected_skills") or [],
+                "scrape_tasks_count": 0,
+                "data_sources_count": len(raw.get("data_sources") or []),
+                "created_at": raw.get("created_at") or mtime,
+                "events_count": 0,
+                "persisted": True,
+            }
+        )
+    return discovered
 
 
 @app.get("/api/jobs")
 async def list_all_jobs() -> Dict[str, Any]:
-    """Return summary of all active and completed jobs in this workbench session."""
+    """Return summary of all active, completed, and saved-on-disk jobs."""
     summaries = []
     for jid, rt in reversed(list(JOBS.items())):
         summaries.append(
@@ -361,13 +502,64 @@ async def list_all_jobs() -> Dict[str, Any]:
                 "data_sources_count": len(rt.request.data_sources),
                 "created_at": rt.created_at.isoformat(),
                 "events_count": len(rt.events),
+                "persisted": False,
             }
         )
+    summaries.extend(_discover_saved_analyses())
     return {"jobs": summaries}
 
 
+@app.post('/api/storage/clear')
+async def clear_scraper_storage_endpoint(payload: ClearStorageRequest) -> Dict[str, Any]:
+    global STORAGE_CLEARING
+    if not payload.confirm:
+        raise HTTPException(status_code=400, detail='Explicit confirmation is required to clear cache and profiles.')
+    if STORAGE_CLEARING:
+        raise HTTPException(status_code=409, detail='Storage cleanup is already running.')
+    try:
+        from scraper_agent.config.settings import get_settings as get_scraper_settings
+        from scraper_agent.maintenance import clear_scraper_storage
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail='Embedded scraper is not installed.') from exc
+    STORAGE_CLEARING = True
+    try:
+        runtimes = [rt for rt in JOBS.values() if rt.status in {'pending', 'running', 'paused_auth'}
+                    or (rt.task and not rt.task.done())]
+        tasks = [rt.task for rt in runtimes if rt.task and not rt.task.done()]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        for rt in runtimes:
+            rt.status = 'failed'
+            rt.pending_auth_challenge = None
+            rt.auth_future = None
+            event = AnalystJobEvent(stage='system', event_type='error', level='error',
+                                    message='Job stopped for cache/profile cleanup.')
+            rt.events.append(event)
+            await rt.broadcast({'type': 'event', 'event': event.model_dump(mode='json')})
+            await rt.broadcast({'type': 'failed', 'error': event.message})
+        for rt in JOBS.values():
+            rt.request = rt.request.model_copy(update={'scrape_tasks': [
+                task.model_copy(update={'password': None, 'totp_secret': None}) for task in rt.request.scrape_tasks]})
+        deleted = clear_scraper_storage(get_scraper_settings())
+        return {'status': 'cleared', 'cancelled_jobs': len(runtimes), **deleted}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail='Could not finish clearing storage. Please retry.') from exc
+    finally:
+        STORAGE_CLEARING = False
+
+
 @app.post("/api/jobs")
-async def create_job(request: UnifiedWorkbenchJobRequest) -> Dict[str, str]:
+async def create_job(request: UnifiedWorkbenchJobRequest, http_request: Request) -> Dict[str, str]:
+    account_models = [settings.resolve_default_model(), request.llm_model,
+                      *(task.llm_model for task in request.scrape_tasks)]
+    if any(uses_account_model(model) for model in account_models) or request.remediation:
+        require_local(http_request)
+    if request.remediation and read_preference().provider == "none":
+        raise HTTPException(status_code=400, detail="AI calls are disabled. Select a primary AI connection before preparing a repair draft.")
+    if STORAGE_CLEARING:
+        raise HTTPException(status_code=409, detail='Wait for cache/profile cleanup to finish before starting a job.')
     if not request.data_sources and not request.scrape_tasks and not request.urls:
         raise HTTPException(
             status_code=400,
@@ -448,6 +640,22 @@ async def create_job(request: UnifiedWorkbenchJobRequest) -> Dict[str, str]:
             }
         )
 
+    async def _on_scrape_auth(challenge: Any) -> ScrapeAuthResolution:
+        runtime.status = "paused_auth"
+        runtime.pending_auth_challenge = challenge.model_dump(mode="json")
+        runtime.auth_future = asyncio.get_running_loop().create_future()
+        try:
+            await runtime.broadcast({"type": "auth_challenge", "challenge": runtime.pending_auth_challenge})
+            return await runtime.auth_future
+        finally:
+            if runtime.auth_future and not runtime.auth_future.done():
+                runtime.auth_future.cancel()
+            runtime.auth_future = None
+            runtime.pending_auth_challenge = None
+            if runtime.status == "paused_auth":
+                runtime.status = "running"
+                await runtime.broadcast({'type': 'auth_resumed'})
+
     async def _runner() -> None:
         runtime.status = "running"
         try:
@@ -455,6 +663,7 @@ async def create_job(request: UnifiedWorkbenchJobRequest) -> Dict[str, str]:
                 settings=settings,
                 step_callback=_on_step,
                 event_callback=_on_event,
+                scrape_auth_callback=_on_scrape_auth,
             )
             p_req = PipelineTaskRequest(
                 urls=request.urls,
@@ -475,6 +684,7 @@ async def create_job(request: UnifiedWorkbenchJobRequest) -> Dict[str, str]:
                 max_self_healing_rounds=request.max_self_healing_rounds,
                 llm_model=request.llm_model,
                 scenario_metric=request.scenario_metric,
+                remediation=request.remediation,
             )
             p_res = await manager.run_task(p_req, task_id=job_id)
             runtime.pipeline_result = p_res
@@ -489,9 +699,23 @@ async def create_job(request: UnifiedWorkbenchJobRequest) -> Dict[str, str]:
                     "status": runtime.status,
                     "progress_pct": 100,
                     "report": runtime.report.model_dump(mode="json") if runtime.report else None,
+                    "error": " | ".join(p_res.errors) if p_res.errors else None,
                     "steps": [s.model_dump(mode="json") for s in runtime.steps],
                 }
             )
+        except asyncio.CancelledError:
+            runtime.status = 'cancelled'
+            event = AnalystJobEvent(stage="system", event_type="cancelled", message="Job stopped. Completed exports are retained.")
+            runtime.events.append(event)
+            for step in runtime.steps:
+                if step.status == TaskStepStatus.RUNNING:
+                    step.status = TaskStepStatus.FAILED
+                    step.summary = "Stopped by user or server shutdown."
+                elif step.status == TaskStepStatus.PENDING:
+                    step.status = TaskStepStatus.SKIPPED
+            await runtime.broadcast({'type': 'failed', 'status': 'cancelled', 'error': event.message,
+                                     'steps': [step.model_dump(mode='json') for step in runtime.steps]})
+            raise
         except Exception as exc:
             runtime.status = "failed"
             err_ev = AnalystJobEvent(
@@ -503,15 +727,74 @@ async def create_job(request: UnifiedWorkbenchJobRequest) -> Dict[str, str]:
             runtime.events.append(err_ev)
             await runtime.broadcast({"type": "event", "event": err_ev.model_dump(mode="json")})
             await runtime.broadcast({"type": "failed", "error": str(exc)})
+        finally:
+            if runtime.auth_future and not runtime.auth_future.done():
+                runtime.auth_future.cancel()
+            runtime.auth_future = None
+            runtime.pending_auth_challenge = None
 
-    asyncio.create_task(_runner())
+    runtime.task = asyncio.create_task(_runner())
     return {"job_id": job_id, "status": runtime.status}
+
+
+def _repair_draft(draft_id: str):
+    manager = RepairDrafts(settings)
+    try:
+        draft = manager.load(draft_id)
+        # Apply cannot grant access; only the separate local approval endpoint can.
+        allowed_path(draft["project"], reference_roots(settings))
+    except (ValueError, OSError, KeyError):
+        raise HTTPException(status_code=404, detail="Repair draft not found for an approved project.")
+    return manager, draft
+
+
+@app.get("/api/remediations/{draft_id}")
+async def preview_repair(draft_id: str) -> Dict[str, Any]:
+    manager, _ = _repair_draft(draft_id)
+    return await asyncio.to_thread(manager.preview, draft_id)
+
+
+@app.get("/api/remediations/{draft_id}/logs/{name}")
+async def repair_log(draft_id: str, name: str) -> Dict[str, str]:
+    manager, draft = _repair_draft(draft_id)
+    names = {result["log"] for key in ("baseline_tests", "tests", "agent_runs") for result in draft.get(key, [])}
+    names.update(name for name in draft.get("logs", []) if re.fullmatch(r"(?:sandbox|baseline_\d+|test_\d+|agent_\d+)\.log", name))
+    if draft.get("sandbox_probe"):
+        names.add(draft["sandbox_probe"]["log"])
+    if name not in names or Path(name).name != name:
+        raise HTTPException(status_code=404, detail="Repair log not found.")
+    return {"name": name, "content": (manager.directory(draft_id) / name).read_text(errors="replace")[-100000:]}
+
+
+@app.post("/api/remediations/{draft_id}/apply")
+async def apply_repair(draft_id: str, request: ApplyRepairRequest) -> Dict[str, Any]:
+    manager, _ = _repair_draft(draft_id)
+    try:
+        return await asyncio.to_thread(manager.apply, draft_id, request.revision, request.confirm, reference_roots(settings))
+    except RepairConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/jobs/{job_id}")
 async def get_job(job_id: str) -> Dict[str, Any]:
     runtime = JOBS.get(job_id)
     if not runtime:
+        if re.fullmatch(r"analysis_[a-zA-Z0-9_-]+", job_id):
+            for directory in (settings.output_dir / job_id, settings.output_dir / f"analysis_{job_id}"):
+                report = _read_saved_analysis(directory)
+                if report is not None:
+                    return {
+                        "job_id": job_id,
+                        "status": report.get("status", "completed"),
+                        "progress_pct": 100,
+                        "events": [],
+                        "steps": [],
+                        "report": report,
+                        "pending_auth_challenge": None,
+                        "persisted": True,
+                    }
         raise HTTPException(status_code=404, detail="Job not found")
     return {
         "job_id": job_id,
@@ -520,7 +803,33 @@ async def get_job(job_id: str) -> Dict[str, Any]:
         "events": [e.model_dump(mode="json") for e in runtime.events],
         "steps": [s.model_dump(mode="json") for s in runtime.steps],
         "report": runtime.report.model_dump(mode="json") if runtime.report else None,
+        "pending_auth_challenge": runtime.pending_auth_challenge,
+        "persisted": False,
     }
+
+
+@app.post("/api/jobs/{job_id}/auth/resume")
+async def resume_scrape_auth(job_id: str, resolution: ScrapeAuthResolution) -> Dict[str, str]:
+    runtime = JOBS.get(job_id)
+    if runtime is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if not runtime.auth_future or runtime.auth_future.done():
+        raise HTTPException(status_code=409, detail="Job is not waiting for sign-in")
+    runtime.auth_future.set_result(resolution)
+    return {"status": "resumed"}
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+async def cancel_job(job_id: str) -> Dict[str, str]:
+    runtime = JOBS.get(job_id)
+    if runtime is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if runtime.task and not runtime.task.done():
+        runtime.task.cancel()
+        await asyncio.gather(runtime.task, return_exceptions=True)
+        runtime.status = "cancelled"
+        runtime.pending_auth_challenge = None
+    return {"job_id": job_id, "status": runtime.status}
 
 
 @app.websocket("/ws/jobs/{job_id}")
@@ -550,7 +859,9 @@ async def job_ws(websocket: WebSocket, job_id: str) -> None:
             await websocket.send_json(
                 {"type": "step", "steps": [s.model_dump(mode="json") for s in runtime.steps]}
             )
-        if runtime.report or runtime.status in ("completed", "completed_with_warnings", "failed"):
+        if runtime.pending_auth_challenge:
+            await websocket.send_json({"type": "auth_challenge", "challenge": runtime.pending_auth_challenge})
+        if runtime.report or runtime.status in ("completed", "completed_with_warnings", "failed", "cancelled"):
             await websocket.send_json(
                 {
                     "type": "completed" if runtime.report else "failed",
@@ -562,11 +873,8 @@ async def job_ws(websocket: WebSocket, job_id: str) -> None:
             )
             return
 
-        while True:
-            msg = await q.get()
+        async for msg in stream_job_messages(websocket, q):
             await websocket.send_json(msg)
-            if msg.get("type") in ("completed", "failed"):
-                break
     except WebSocketDisconnect:
         pass
     finally:

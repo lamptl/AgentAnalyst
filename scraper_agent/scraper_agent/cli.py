@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import webbrowser
 from typing import List, Optional
 
 import typer
@@ -38,7 +39,21 @@ console = Console()
 
 
 async def _cli_auth_callback(challenge: AuthChallenge) -> AuthResolution:
+    if challenge.challenge_type == "origin_approval":
+        requested = challenge.requested_origins or [challenge.url]
+        console.print(("Authenticated APIs need your approval:\n" if challenge.origin_purpose == 'api' else "A redirect needs your approval:\n") + '\n'.join(requested), markup=False)
+        approved = Confirm.ask("Trust these exact origins for this job and retry?", default=False)
+        remember = approved and Confirm.ask(f"Remember for profile '{challenge.domain}' on {challenge.source_origin}?", default=False)
+        return AuthResolution(action="approve_origin" if approved else "abort", remember_origins=remember)
+    if challenge.challenge_type == "access_denied":
+        console.print(challenge.reason, markup=False)
+        action = Prompt.ask("Choose switch_account, retry after permissions update, or abort",
+                            choices=["switch_account", "retry", "abort"], default="abort")
+        return AuthResolution(action="interactive_done" if action == "retry" else action)
     if challenge.is_headful:
+        if get_settings().auto_resume_auth:
+            console.print('[cyan]Complete sign-in/2FA in the browser. Scraping resumes automatically; Ctrl+C stops the job.[/cyan]')
+            return await asyncio.get_running_loop().create_future()
         console.print(
             "[cyan]Browser window is open. Complete login/CAPTCHA there, then press ENTER here...[/cyan]"
         )
@@ -148,71 +163,87 @@ def wizard() -> None:
         default="Extract main items, titles, summaries, and links",
     ).strip() or "Extract main items, titles, summaries, and links"
 
-    # Crawl parameters
-    max_pages = IntPrompt.ask("Max pages to crawl", default=5)
-    max_items_raw = Prompt.ask("Max items to extract (leave blank for unlimited)", default="")
-    max_items = int(max_items_raw) if max_items_raw.strip() else None
-    total_timeout_s = IntPrompt.ask("Total job timeout (seconds)", default=300)
-    page_timeout_ms = IntPrompt.ask("Per-page timeout (ms)", default=30000)
-    delay_s = float(Prompt.ask("Delay between pages (seconds)", default="1.0"))
-
-    # Pagination
-    pag_mode_str = Prompt.ask(
-        "Pagination mode",
-        choices=[m.value for m in PaginationMode],
-        default=PaginationMode.AUTO.value,
+    # Crawl parameters (Quick defaults, with optional advanced configuration)
+    max_pages = IntPrompt.ask("Max pages to crawl", default=3)
+    configure_advanced = Confirm.ask(
+        "Configure advanced options (limits, timeouts, pagination, auth, model)?",
+        default=False,
     )
-    pag_mode = PaginationMode(pag_mode_str)
-    url_pattern = None
-    start_page = 1
-    end_page = None
-    page_numbers = None
-    next_selector = None
-
-    if pag_mode == PaginationMode.URL_PATTERN:
-        url_pattern = Prompt.ask("URL pattern with {page} placeholder (e.g. https://site.com?page={page})")
-        specific = Prompt.ask("Specific page numbers (e.g. 1,3,5) or leave blank for range", default="")
-        if specific.strip():
-            page_numbers = [int(x.strip()) for x in specific.split(",") if x.strip()]
-        else:
-            start_page = IntPrompt.ask("Start page", default=1)
-            end_page = IntPrompt.ask("End page", default=start_page + max_pages - 1)
-    elif pag_mode == PaginationMode.CLICK_SELECTOR:
-        next_selector = Prompt.ask("CSS selector for Next button")
-
-    # Auth
-    auth_mode_str = Prompt.ask(
-        "Authentication mode",
-        choices=[m.value for m in AuthMode],
-        default=AuthMode.AUTO.value,
-    )
-    auth_mode = AuthMode(auth_mode_str)
-    profile_name_raw = Prompt.ask(
-        "Auth profile name (leave blank for auto-domain; set unique name for multi-user)",
-        default="",
-    ).strip()
-    profile_name = profile_name_raw or None
-    trusted_origins = Prompt.ask("Additional trusted SSO origins (comma-separated, or blank)", default="")
-    auth_origin = [value.strip() for value in trusted_origins.split(",") if value.strip()]
-    from scraper_agent.config.settings import get_settings
 
     cfg_settings = get_settings()
     default_mode = cfg_settings.resolve_default_extraction_mode()
     default_model = cfg_settings.resolve_default_model()
 
-    headless = Confirm.ask("Run browser in headless mode?", default=(auth_mode != AuthMode.INTERACTIVE))
-    extract_mode_str = Prompt.ask(
-        "Extraction mode",
-        choices=[m.value for m in ExtractionMode],
-        default=default_mode,
-    )
-    wizard_extract_mode = ExtractionMode(extract_mode_str)
-    if wizard_extract_mode in (ExtractionMode.AUTO, ExtractionMode.LLM) and default_model is not None:
-        model: Optional[str] = Prompt.ask("LLM Model (LiteLLM format)", default=default_model)
-    elif wizard_extract_mode == ExtractionMode.LLM:
-        model = Prompt.ask("LLM Model (LiteLLM format)", default="gemini/gemini-2.5-flash")
-    else:
-        model = None
+    max_items: Optional[int] = None
+    total_timeout_s = 300
+    page_timeout_ms = 30000
+    delay_s = 1.0
+    pag_mode = PaginationMode.AUTO
+    url_pattern = None
+    start_page = 1
+    end_page = None
+    page_numbers = None
+    next_selector = None
+    auth_mode = AuthMode.AUTO
+    profile_name: Optional[str] = None
+    auth_origin: List[str] = []
+    headless = True
+    wizard_extract_mode = ExtractionMode(default_mode)
+    model: Optional[str] = default_model
+
+    if configure_advanced:
+        max_items_raw = Prompt.ask("Max items to extract (leave blank for unlimited)", default="")
+        max_items = int(max_items_raw) if max_items_raw.strip() else None
+        total_timeout_s = IntPrompt.ask("Total job timeout (seconds)", default=300)
+        page_timeout_ms = IntPrompt.ask("Per-page timeout (ms)", default=30000)
+        delay_s = float(Prompt.ask("Delay between pages (seconds)", default="1.0"))
+
+        # Pagination
+        pag_mode_str = Prompt.ask(
+            "Pagination mode",
+            choices=[m.value for m in PaginationMode],
+            default=PaginationMode.AUTO.value,
+        )
+        pag_mode = PaginationMode(pag_mode_str)
+        if pag_mode == PaginationMode.URL_PATTERN:
+            url_pattern = Prompt.ask("URL pattern with {page} placeholder (e.g. https://site.com?page={page})")
+            specific = Prompt.ask("Specific page numbers (e.g. 1,3,5) or leave blank for range", default="")
+            if specific.strip():
+                page_numbers = [int(x.strip()) for x in specific.split(",") if x.strip()]
+            else:
+                start_page = IntPrompt.ask("Start page", default=1)
+                end_page = IntPrompt.ask("End page", default=start_page + max_pages - 1)
+        elif pag_mode == PaginationMode.CLICK_SELECTOR:
+            next_selector = Prompt.ask("CSS selector for Next button")
+
+        # Auth
+        auth_mode_str = Prompt.ask(
+            "Authentication mode",
+            choices=[m.value for m in AuthMode],
+            default=AuthMode.AUTO.value,
+        )
+        auth_mode = AuthMode(auth_mode_str)
+        profile_name_raw = Prompt.ask(
+            "Auth profile name (leave blank for auto-domain; set unique name for multi-user)",
+            default="",
+        ).strip()
+        profile_name = profile_name_raw or None
+        trusted_origins = Prompt.ask("Additional trusted SSO origins (comma-separated, or blank)", default="")
+        auth_origin = [value.strip() for value in trusted_origins.split(",") if value.strip()]
+
+        headless = Confirm.ask("Run browser in headless mode?", default=(auth_mode != AuthMode.INTERACTIVE))
+        extract_mode_str = Prompt.ask(
+            "Extraction mode",
+            choices=[m.value for m in ExtractionMode],
+            default=default_mode,
+        )
+        wizard_extract_mode = ExtractionMode(extract_mode_str)
+        if wizard_extract_mode in (ExtractionMode.AUTO, ExtractionMode.LLM) and default_model is not None:
+            model = Prompt.ask("LLM Model (LiteLLM format)", default=default_model)
+        elif wizard_extract_mode == ExtractionMode.LLM:
+            model = Prompt.ask("LLM Model (LiteLLM format)", default="gemini/gemini-2.5-flash")
+        else:
+            model = None
 
     req = CrawlJobRequest(
         urls=urls,  # type: ignore[arg-type]
@@ -271,7 +302,7 @@ def run(
     headless: bool = typer.Option(True, "--headless/--headful"),
     use_cache: bool = typer.Option(True, "--use-cache/--no-cache"),
     proxy: Optional[str] = typer.Option(None, "--proxy"),
-    model: Optional[str] = typer.Option(None, "--model", help="Override LLM model (auto-detected from API keys if omitted)"),
+    model: Optional[str] = typer.Option(None, "--model", help="Model for the selected AI connection (uses its default if omitted)"),
     export_format: List[str] = typer.Option(["json", "markdown", "html"], "--export-format"),
     json_output: bool = typer.Option(False, "--json", help="Print JSON report to stdout (for agent/npx integration)"),
 ) -> None:
@@ -322,6 +353,7 @@ def run(
 def serve(
     host: str = typer.Option("127.0.0.1", "--host"),
     port: int = typer.Option(8000, "--port"),
+    open_browser: bool = typer.Option(False, "--open/--no-open", help="Open the workbench in your browser after startup."),
 ) -> None:
     """Start the FastAPI Web UI & REST/WebSocket server."""
     from scraper_agent.http_security import loopback
@@ -329,6 +361,24 @@ def serve(
     if host != "localhost" and not loopback(host) and not (settings.api_token or settings.api_tokens):
         raise typer.BadParameter("Configure SCRAPER_API_TOKEN or SCRAPER_API_TOKENS before binding remotely.")
     console.print(f"[bold green]Starting Scraper Agent Web UI at http://{host}:{port}[/bold green]")
+    if open_browser:
+        browser_host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
+        if ":" in browser_host:
+            browser_host = f"[{browser_host}]"
+        browser_url = f"http://{browser_host}:{port}"
+
+        class BrowserOpeningServer(uvicorn.Server):
+            async def startup(self, sockets=None):
+                await super().startup(sockets=sockets)
+                if self.started:
+                    try:
+                        await asyncio.to_thread(webbrowser.open, browser_url)
+                    except Exception:
+                        console.print(f"[yellow]Could not open the browser. Open {browser_url} manually.[/yellow]")
+
+        config = uvicorn.Config("scraper_agent.api:app", host=host, port=port, reload=False)
+        BrowserOpeningServer(config).run()
+        return
     uvicorn.run("scraper_agent.api:app", host=host, port=port, reload=False)
 
 
@@ -380,30 +430,15 @@ def clear_profile(
 
 @app.command()
 def models() -> None:
-    """List available Gemini models for your configured GEMINI_API_KEY."""
-    import httpx
-    from scraper_agent.config.settings import get_settings
-
+    """List models available through the selected AI connection."""
     settings = get_settings()
-    if not settings.gemini_api_key:
-        console.print("[red]GEMINI_API_KEY is not configured in .env[/red]")
-        raise typer.Exit(code=1)
-
-    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={settings.gemini_api_key}"
-    resp = httpx.get(url, timeout=15.0)
-    if resp.status_code != 200:
-        console.print(f"[red]Gemini API error ({resp.status_code}): {resp.text}[/red]")
-        raise typer.Exit(code=1)
-
-    data = resp.json()
-    available = [
-        m["name"].replace("models/", "gemini/")
-        for m in data.get("models", [])
-        if "generateContent" in m.get("supportedGenerationMethods", [])
-    ]
-    console.print("[bold cyan]Available Gemini models (LiteLLM format):[/bold cyan]")
-    for m in available:
-        console.print(f"  - {m}")
+    available = asyncio.run(settings.fetch_live_models())
+    if not available:
+        console.print("[yellow]No AI connection configured. Open AI Connection in the workbench or configure a local/API provider.[/yellow]")
+        return
+    console.print("[bold cyan]Available AI models:[/bold cyan]")
+    for model in available:
+        console.print(f"  - {model}")
 
 
 @app.command("tool-schema")
@@ -418,6 +453,58 @@ def mcp() -> None:
     from scraper_agent.mcp_server import main as mcp_main
 
     mcp_main()
+
+
+@app.command("doctor")
+def doctor() -> None:
+    """Check local environment readiness (Python, Chromium, AI connection, storage, and port)."""
+    import platform
+    import socket
+    import sys
+
+    from agent_ai.codex import find_codex
+    from agent_ai.config import read_preference
+    from agent_ai.gemini import find_gemini
+
+    settings = get_settings()
+    table = Table(title="Scraper Agent Environment Doctor")
+    table.add_column("Check", style="cyan")
+    table.add_column("Status")
+    table.add_column("Details", style="dim")
+
+    py_ok = sys.version_info >= (3, 9)
+    table.add_row("Python >= 3.9", "[green]OK[/green]" if py_ok else "[red]FAIL[/red]", f"{platform.python_version()} ({sys.executable})")
+
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            exe = p.chromium.executable_path
+        from pathlib import Path
+        chrome_ok = bool(exe and Path(exe).exists())
+        table.add_row("Playwright Chromium", "[green]OK[/green]" if chrome_ok else "[red]MISSING[/red]", str(exe if chrome_ok else "Run: playwright install chromium"))
+    except Exception as exc:
+        table.add_row("Playwright Chromium", "[red]MISSING[/red]", f"Run: playwright install chromium ({exc})")
+
+    conn = read_preference()
+    default_model = settings.resolve_default_model()
+    if default_model:
+        table.add_row("Primary AI", "[green]OK[/green]", f"{conn.provider} / {default_model}")
+    else:
+        table.add_row("Primary AI", "[yellow]0-KEY MODE[/yellow]", "Markdown/CSS mode active. Open AI Connection in Web UI or set .env keys for LLM.")
+
+    codex_bin = find_codex()
+    table.add_row("Codex CLI", "[green]FOUND[/green]" if codex_bin else "[yellow]NOT FOUND[/yellow]", str(codex_bin or "Optional: needed for ChatGPT account sign-in"))
+
+    google_bin = find_gemini()
+    table.add_row("Antigravity CLI", "[green]FOUND[/green]" if google_bin else "[yellow]NOT FOUND[/yellow]", str(google_bin or "Optional: run agent_ai/scripts/install_google_runtime.py for Gemini"))
+
+    port_busy = False
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.25)
+        port_busy = sock.connect_ex(("127.0.0.1", 8000)) == 0
+    table.add_row("Port 8000", "[yellow]IN USE[/yellow]" if port_busy else "[green]FREE[/green]", "http://127.0.0.1:8000")
+    table.add_row("Output Directory", "[green]OK[/green]", str(settings.output_dir.resolve()))
+    console.print(table)
 
 
 if __name__ == "__main__":

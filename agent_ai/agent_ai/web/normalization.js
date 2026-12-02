@@ -1,0 +1,194 @@
+/* Shared request preparation for the two workbenches. */
+(() => {
+  'use strict';
+  class PromptNormalizer {
+    constructor({container, collect, apply, eligible = () => true}) {
+      this.root = document.getElementById(container);
+      this.collect = collect;
+      this.apply = apply;
+      this.eligible = eligible;
+      this.available = false;
+      this.busy = false;
+      this.locked = false;
+      this.cache = null;
+      this.root.classList.add('prompt-normalizer');
+      this.root.innerHTML = `
+        <div class="normalizer-heading"><label><input type="checkbox" data-normalize-toggle checked />
+          <span>Let AI clarify my request</span></label><span class="normalizer-optional">Optional</span></div>
+        <p data-normalize-hint>Connect AI to get help clarifying your request.</p>
+        <div class="normalizer-actions">
+          <button type="button" data-normalize-preview>Review with AI</button>
+          <button type="button" data-normalize-connect hidden>Connect AI</button>
+          <button type="button" data-normalize-restore hidden>Restore original</button>
+          <button type="button" data-normalize-retry hidden>Try again</button>
+          <button type="button" data-normalize-skip hidden>Run without AI review</button>
+        </div>
+        <p data-normalize-status role="status" aria-live="polite"></p>
+        <div data-normalize-result hidden>
+          <section class="normalizer-preview"><h4>Your clarified request</h4><pre data-normalize-prompts></pre></section>
+          <details data-normalize-notes-wrap><summary>What AI clarified</summary><div data-normalize-notes></div></details>
+          <div data-normalize-questions hidden><h4>Add your answers</h4><div data-normalize-answer-fields></div>
+            <button type="button" data-normalize-answers>Add answers to my request</button></div>
+          <details><summary>Original request</summary><pre data-normalize-original></pre></details>
+        </div>
+        <details class="normalizer-usage"><summary>About AI review</summary><p>This uses the selected AI account. Each new request uses one AI call.</p></details>`;
+      this.toggle = this.root.querySelector('[data-normalize-toggle]');
+      this.preview = this.root.querySelector('[data-normalize-preview]');
+      this.restore = this.root.querySelector('[data-normalize-restore]');
+      this.status = this.root.querySelector('[data-normalize-status]');
+      this.toggle.addEventListener('change', () => this.refresh());
+      this.preview.addEventListener('click', () => this.normalize().catch(() => {}));
+      this.root.querySelector('[data-normalize-connect]').onclick = () => document.getElementById('aiConnectionButton')?.click();
+      this.root.querySelector('[data-normalize-retry]').onclick = () => { this.cache = null; this.normalize().catch(() => {}); };
+      this.root.querySelector('[data-normalize-skip]').onclick = () => {
+        this.toggle.checked = false;
+        this.message('AI review is off. Your current request will be used when you run.'); this.refresh();
+      };
+      this.root.querySelector('[data-normalize-answers]').onclick = () => {
+        if (!this.cache || this.cache.key !== JSON.stringify(this.input())) {
+          this.message('Inputs changed. Copy the original text below, or normalize the updated request.', true); return;
+        }
+        const answers = [...this.root.querySelectorAll('[data-normalize-answer]')].map(field => field.value.trim());
+        if (answers.some(answer => !answer)) { this.message('Please answer each question before continuing.', true); return; }
+        const original = this.input();
+        const heading = window.WorkbenchLocale?.language === 'vi' ? 'Thông tin bổ sung' : 'Clarifications';
+        const added = '\n\n' + heading + ':\n' + this.cache.result.questions.map((question, index) => `${question}\n${answers[index]}`).join('\n\n');
+        if (original.goal) original.goal += added; else original.extraction_prompts[0] += added;
+        this.apply({normalized_goal: original.goal, normalized_extraction_prompts: original.extraction_prompts});
+        this.cache = null; this.root.querySelector('[data-normalize-questions]').hidden = true;
+        this.message('Answers added. Run the task when you are ready.');
+      };
+      this.restore.addEventListener('click', () => {
+        if (!this.cache || this.cache.key !== JSON.stringify(this.input())) {
+          this.message('Inputs changed. Copy the original text below, or normalize the updated request.', true);
+          return;
+        }
+        this.apply({normalized_goal: this.cache.original.goal,
+          normalized_extraction_prompts: this.cache.original.extraction_prompts});
+        this.cache = null;
+        this.restore.hidden = true;
+        this.root.querySelector('[data-normalize-result]').hidden = true;
+        this.message('Original request restored. Turn off normalization to run it as written.');
+      });
+      this.refresh();
+    }
+    input() {
+      const now = new Date();
+      const reference_date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0')].join('-');
+      return {...this.collect(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', reference_date};
+    }
+    setAvailable(available, local = true) {
+      this.available = !!available;
+      this.local = local;
+      this.refresh();
+    }
+    setLocked(locked) {
+      this.locked = locked;
+      this.refresh();
+    }
+    refresh() {
+      const enabled = this.available && this.eligible();
+      this.toggle.disabled = !enabled || this.busy || this.locked;
+      this.preview.disabled = !enabled || this.busy || this.locked;
+      this.restore.disabled = this.busy || this.locked;
+      this.root.querySelector('[data-normalize-hint]').textContent = this.local === false
+        ? 'AI review is available on the local workbench.' : !this.available
+        ? 'Connect AI to get help clarifying your request.'
+        : !this.eligible() ? 'AI review is not needed for this mode.'
+        : 'Your request will be clarified before running. You can review the changes first.';
+      this.preview.textContent = this.busy ? 'Reviewing...' : 'Review with AI';
+      this.preview.hidden = !this.available || !this.eligible();
+      this.root.querySelector('[data-normalize-connect]').hidden = this.available || this.local === false;
+      this.root.querySelectorAll('[data-normalize-retry],[data-normalize-skip],[data-normalize-answers]').forEach(button => button.disabled = this.busy || this.locked);
+      this.root.setAttribute('aria-busy', String(this.busy));
+    }
+    message(text, error = false) {
+      this.status.textContent = text;
+      this.status.setAttribute('role', error ? 'alert' : 'status');
+      this.root.querySelector('[data-normalize-retry]').hidden = !error;
+      this.root.querySelector('[data-normalize-skip]').hidden = !error;
+    }
+    show(result, original) {
+      this.root.querySelector('[data-normalize-result]').hidden = false;
+      const notes = this.root.querySelector('[data-normalize-notes]');
+      notes.replaceChildren();
+      for (const [title, values] of [['Assumptions', result.assumptions], ['Limitations', result.warnings], ['Clarification needed', result.questions]]) {
+        if (!values?.length) continue;
+        const heading = document.createElement('p');
+        heading.textContent = title;
+        const list = document.createElement('ul');
+        for (const value of values) {
+          const item = document.createElement('li');
+          item.setAttribute('data-user-content', '');
+          item.textContent = value;
+          list.appendChild(item);
+        }
+        notes.append(heading, list);
+      }
+      const text = (goal, prompts) => [goal, ...prompts.map((prompt, i) => `Extraction ${i + 1}:\n${prompt}`)].filter(Boolean).join('\n\n');
+      this.root.querySelector('[data-normalize-original]').textContent = text(original.goal, original.extraction_prompts);
+      this.root.querySelector('[data-normalize-prompts]').textContent = text(result.normalized_goal, result.normalized_extraction_prompts);
+      this.root.querySelector('[data-normalize-notes-wrap]').hidden = !(result.assumptions?.length || result.warnings?.length || result.questions?.length);
+      this.root.querySelector('[data-normalize-notes-wrap]').open = !result.ready;
+      this.root.querySelector('[data-normalize-questions]').hidden = result.ready;
+      const fields = this.root.querySelector('[data-normalize-answer-fields]'); fields.replaceChildren();
+      (result.questions || []).forEach((question, index) => {
+        const label = document.createElement('label');
+        label.textContent = question; label.setAttribute('data-user-content', ''); label.htmlFor = `normalizerAnswer${index}`;
+        const field = document.createElement('textarea');
+        field.id = label.htmlFor; field.rows = 2; field.dataset.normalizeAnswer = '';
+        field.className = 'input-field'; field.placeholder = 'Answer this question...';
+        fields.append(label, field);
+      });
+    }
+    async normalize() {
+      if (this.busy) throw new Error('Request normalization is already running.');
+      const original = this.input();
+      const key = JSON.stringify(original);
+      if (this.cache?.key === key) return this.cache.result;
+      this.busy = true;
+      this.refresh();
+      this.message('AI is clarifying the request...');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 200000);
+      try {
+        const response = await fetch('/api/ai/normalize', {method: 'POST',
+          headers: {'Content-Type': 'application/json'}, body: key, signal: controller.signal});
+        const result = await response.json();
+        if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail
+          : 'Unable to normalize this request. Review the input and retry.');
+        if (JSON.stringify(this.input()) !== key) {
+          throw new Error('Inputs changed during normalization. Normalize the updated request again.');
+        }
+        if (typeof result.normalized_goal !== 'string' || !Array.isArray(result.normalized_extraction_prompts)
+            || result.normalized_extraction_prompts.length !== original.extraction_prompts.length
+            || typeof result.ready !== 'boolean') throw new Error('AI returned an invalid normalization. Your request is unchanged.');
+        this.show(result, original);
+        if (result.ready) {
+          this.apply(result);
+          this.restore.hidden = false;
+        }
+        this.cache = {original, result, key: JSON.stringify(this.input())};
+        this.message(result.ready ? 'Request normalized. You can edit it before running.'
+          : 'Update the request to answer the questions above, then run again.', !result.ready);
+        return result;
+      } catch (error) {
+        this.message(error.name === 'AbortError' ? 'AI normalization timed out. Retry or turn off normalization.'
+          : error.message || 'AI normalization failed. Retry or turn off normalization.', true);
+        throw error;
+      } finally {
+        clearTimeout(timer);
+        this.busy = false;
+        this.refresh();
+      }
+    }
+    async prepare() {
+      if (!this.toggle.checked || !this.available || !this.eligible()) return null;
+      const result = await this.normalize();
+      if (!result.ready) throw new Error('Clarification needed. Update the request using the questions in AI normalization.');
+      return result;
+    }
+  }
+  window.PromptNormalizer = PromptNormalizer;
+})();

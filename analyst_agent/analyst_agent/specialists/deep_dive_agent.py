@@ -5,7 +5,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Any, Callable, Coroutine, Dict, List, Optional, Tuple
 
-from analyst_agent.specialists.llm_client import AnalystLLMClient
+from analyst_agent.specialists.llm_client import AnalystLLMClient, fallback_reason
 
 RescrapeCallback = Callable[[str], Coroutine[Any, Any, Optional[Dict[str, Any]]]]
 
@@ -122,13 +122,18 @@ class DeepDiveEnrichmentAgent:
                             "keywords": list(enr.get("keywords") or [])[:4],
                         }
             except Exception as exc:
-                self.warnings.append(f"Enrichment batch {start // self._batch_size + 1} used deterministic fallback ({type(exc).__name__}).")
+                self.warnings.append(f"Enrichment batch {start // self._batch_size + 1} used deterministic fallback ({fallback_reason(exc)}).")
                 continue
 
         return items, total_tokens, total_cost
 
     @staticmethod
     def _deterministic_tag(item: Dict[str, Any]) -> Dict[str, Any]:
+        from analyst_agent.skills_engine.telemetry import crash_profile
+        if crash_profile([item]):
+            return {"category": str(item.get("category") or item.get("issue_type") or "crash"),
+                    "sentiment": "not_applicable",
+                    "keywords": [str(item.get(key)) for key in ("platform", "method", "issue_type") if item.get(key)]}
         text_blob = " ".join(
             str(v).lower()
             for k, v in item.items()

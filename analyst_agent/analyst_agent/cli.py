@@ -100,7 +100,7 @@ def run(
         None,
         "--config",
         "-c",
-        help="Optional path to a JSON task config file (AnalysisRequest) for 1-command execution.",
+        help="Optional path to a JSON task config file (AnalysisRequest) for single-command execution.",
     ),
     goal: Optional[str] = typer.Option(
         None,
@@ -123,7 +123,7 @@ def run(
         AnalysisMode.AUTO,
         "--mode",
         "-m",
-        help="Execution mode: auto, llm, or deterministic_only (0 token).",
+        help="Execution mode: auto, llm, or deterministic_only (no LLM calls).",
     ),
     ref_project: Optional[str] = typer.Option(
         None,
@@ -206,7 +206,7 @@ def run(
 
 @app.command("wizard")
 def wizard() -> None:
-    """Interactive 1-command wizard to configure input source, skills, reference project, and run."""
+    """Interactive single-command wizard to configure input source, skills, reference project, and run."""
     console.print(Panel("[bold cyan]AI Data Analyst & Multi-Skill Processing Wizard[/bold cyan]", expand=False))
     cfg_settings = get_analyst_settings()
     registry = SkillRegistry(cfg_settings)
@@ -307,7 +307,7 @@ def run_full_pipeline(
         "executive_report,trend_analysis,chart_power,project_improver",
         "--skills",
         "-k",
-        help="Comma-separated skill IDs to execute on the dataset (or 'all' for all 12+ skills).",
+        help="Comma-separated skill IDs to execute on the dataset (or 'all' for all built-in and custom skills).",
     ),
     extract_prompt: Optional[str] = typer.Option(
         None,
@@ -329,7 +329,7 @@ def run_full_pipeline(
         None,
         "--ref-project",
         "-r",
-        help="Optional Reference Project path for 1-on-1 Gap Analysis & Improvement Backlog.",
+        help="Optional reference project path for gap analysis and a prioritized improvement backlog.",
     ),
     ref_desc: Optional[str] = typer.Option(None, "--ref-desc"),
     model: Optional[str] = typer.Option(None, "--model"),
@@ -391,7 +391,7 @@ def run_full_pipeline(
 
 @app.command("skills")
 def list_skills_cmd() -> None:
-    """List all 12+ built-in and custom Data Processing Skills."""
+    """List available built-in and custom data processing skills."""
     registry = SkillRegistry()
     table = Table(title="Available Data Processing Skills (--skills)")
     table.add_column("Skill ID", style="cyan")
@@ -457,11 +457,72 @@ def serve(
         )
     )
     if open_browser:
-        try:
-            webbrowser.open(url)
-        except Exception:
-            pass
+        browser_host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
+        if ":" in browser_host:
+            browser_host = f"[{browser_host}]"
+        browser_url = f"http://{browser_host}:{actual_port}"
+
+        class BrowserOpeningServer(uvicorn.Server):
+            async def startup(self, sockets=None):
+                await super().startup(sockets=sockets)
+                if self.started:
+                    try:
+                        await asyncio.to_thread(webbrowser.open, browser_url)
+                    except Exception:
+                        console.print(f"[yellow]Could not open the browser. Open {browser_url} manually.[/yellow]")
+
+        config = uvicorn.Config("analyst_agent.api:app", host=host, port=actual_port, reload=False)
+        BrowserOpeningServer(config).run()
+        return
     uvicorn.run("analyst_agent.api:app", host=host, port=actual_port, reload=False)
+
+
+@app.command("doctor")
+def doctor_cmd() -> None:
+    """Check local environment readiness (Python, AI connection, embedded scraper, paths, and port)."""
+    import platform
+    import socket
+    import sys
+
+    from agent_ai.codex import find_codex
+    from agent_ai.config import read_preference
+    from agent_ai.gemini import find_gemini
+
+    cfg_settings = get_analyst_settings()
+    table = Table(title="Analyst Agent Environment Doctor")
+    table.add_column("Check", style="cyan")
+    table.add_column("Status")
+    table.add_column("Details", style="dim")
+
+    py_ok = sys.version_info >= (3, 9)
+    table.add_row("Python >= 3.9", "[green]OK[/green]" if py_ok else "[red]FAIL[/red]", f"{platform.python_version()} ({sys.executable})")
+
+    conn = read_preference()
+    default_model = cfg_settings.resolve_default_model()
+    if default_model:
+        table.add_row("Primary AI", "[green]OK[/green]", f"{conn.provider} / {default_model}")
+    else:
+        table.add_row("Primary AI", "[yellow]0-KEY MODE[/yellow]", "Deterministic mode active. Open AI Connection in Web UI or set .env keys for LLM.")
+
+    codex_bin = find_codex()
+    table.add_row("Codex CLI", "[green]FOUND[/green]" if codex_bin else "[yellow]NOT FOUND[/yellow]", str(codex_bin or "Optional: needed for ChatGPT sign-in & isolated_bugfix sandbox"))
+
+    google_bin = find_gemini()
+    table.add_row("Antigravity CLI", "[green]FOUND[/green]" if google_bin else "[yellow]NOT FOUND[/yellow]", str(google_bin or "Optional: run agent_ai/scripts/install_google_runtime.py for Gemini"))
+
+    try:
+        import scraper_agent  # noqa: F401
+        table.add_row("Embedded Scraper", "[green]OK[/green]", "scraper_agent package importable")
+    except Exception as exc:
+        table.add_row("Embedded Scraper", "[yellow]MISSING[/yellow]", str(exc))
+
+    port_busy = False
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.25)
+        port_busy = sock.connect_ex(("127.0.0.1", cfg_settings.port)) == 0
+    table.add_row(f"Port {cfg_settings.port}", "[yellow]IN USE[/yellow]" if port_busy else "[green]FREE[/green]", f"http://127.0.0.1:{cfg_settings.port}")
+    table.add_row("Output Directory", "[green]OK[/green]", str(cfg_settings.output_dir.resolve()))
+    console.print(table)
 
 
 @app.command("mcp")
@@ -472,16 +533,16 @@ def mcp_cmd() -> None:
 
 @app.command("models")
 def list_models_cmd() -> None:
-    """List available LLM models detected from your configured API key(s) in .env."""
+    """List models available through the selected AI connection."""
     cfg_settings = get_analyst_settings()
     models = asyncio.run(cfg_settings.fetch_live_models())
     default_m = cfg_settings.resolve_default_model()
     if not models:
-        console.print("[yellow]No LLM API key configured in .env (running in 0-token deterministic mode).[/yellow]")
+        console.print("[yellow]No AI connection configured. Open AI Connection in the workbench or configure a local/API provider.[/yellow]")
         return
-    table = Table(title=f"Available LLM Models ({len(models)} loaded from API key)")
+    table = Table(title=f"Available AI Models ({len(models)})")
     table.add_column("#", style="dim")
-    table.add_column("Model ID (LiteLLM)", style="cyan")
+    table.add_column("Model ID", style="cyan")
     table.add_column("Default", style="green")
     for idx, m in enumerate(models, start=1):
         table.add_row(str(idx), m, "✓ Default" if m == default_m else "")
@@ -492,6 +553,47 @@ def list_models_cmd() -> None:
 def tool_schema_cmd() -> None:
     """Print OpenAI/Gemini/MCP function tool schemas as JSON."""
     print(json.dumps(get_analyst_tool_schemas(), indent=2, ensure_ascii=False))
+
+
+@app.command("repair-prepare")
+def repair_prepare(
+    source: List[str] = typer.Option(..., "--source", "-s"),
+    project: str = typer.Option(..., "--project"),
+    test_command: Optional[List[str]] = typer.Option(None, "--test-command"),
+    max_groups: int = typer.Option(3, "--max-groups", min=1, max=20),
+    goal: str = typer.Option("Investigate and repair the supplied bug groups, with regression tests and a reviewed patch.", "--goal"),
+) -> None:
+    """Prepare an isolated repair draft. Does not apply changes to the source project."""
+    from analyst_agent.config.models import RemediationOptions
+    report = asyncio.run(DataAnalystAgent().run(AnalysisRequest(
+        data_sources=source, reference_project_path=project, goal=goal,
+        skills=["isolated_bugfix"], mode=AnalysisMode.DETERMINISTIC_ONLY,
+        remediation=RemediationOptions(test_commands=test_command or [], max_groups=max_groups),
+    )))
+    print(json.dumps(report.model_dump(mode="json"), indent=2, ensure_ascii=False))
+
+
+@app.command("repair-preview")
+def repair_preview(draft_id: str = typer.Argument(...)) -> None:
+    """Inspect a saved repair diff, its revision, and actual test results."""
+    from analyst_agent.remediation import RepairDrafts
+    print(json.dumps(RepairDrafts(get_analyst_settings()).preview(draft_id), indent=2, ensure_ascii=False))
+
+
+@app.command("repair-apply")
+def repair_apply(
+    draft_id: str = typer.Argument(...),
+    revision: str = typer.Option(..., "--revision"),
+    confirm: bool = typer.Option(False, "--confirm", help="Explicitly apply the already reviewed revision to the source project."),
+) -> None:
+    """Apply a reviewed, passing repair draft as uncommitted source changes."""
+    from analyst_agent.remediation import RepairDrafts
+    try:
+        result = RepairDrafts(get_analyst_settings()).apply(draft_id, revision, confirm)
+    except (ValueError, OSError) as exc:
+        console.print(str(exc), markup=False)
+        raise typer.Exit(code=1) from exc
+    print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":

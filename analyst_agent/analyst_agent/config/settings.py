@@ -7,6 +7,7 @@ from typing import List, Optional
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from agent_ai.config import primary_model, read_preference, uses_account_model
 
 
 class AnalystSettings(BaseSettings):
@@ -42,10 +43,10 @@ class AnalystSettings(BaseSettings):
     )
     default_skills: str = Field(
         default="executive_report,trend_analysis,chart_power,project_improver,slide_deck_builder",
-        description="Default comma-separated skills when running 1-command analysis (ANALYST_DEFAULT_SKILLS).",
+        description="Default comma-separated skills when running single-command analysis (ANALYST_DEFAULT_SKILLS).",
     )
     default_goal: str = Field(
-        default="Phân tích xu hướng, vẽ biểu đồ, chẩn đoán dữ liệu, làm slide và đề xuất cải tiến cụ thể.",
+        default="Analyze trends, create charts, assess data quality, build presentation slides, and recommend actionable improvements.",
         description="Default analysis goal when not passed via CLI (ANALYST_DEFAULT_GOAL).",
     )
     default_ref_project: Optional[str] = Field(
@@ -61,6 +62,8 @@ class AnalystSettings(BaseSettings):
     allowed_source_roots: List[Path] = Field(default_factory=list)
     allowed_reference_roots: List[Path] = Field(default_factory=list)
     max_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1)
+    remediation_codex_bin: str = Field(default="codex", description="Server-owned path to the Codex CLI used for isolated repair drafts.")
+    remediation_timeout_s: int = Field(default=900, ge=10, le=3600)
 
     def source_roots(self) -> List[Path]:
         return [self.data_dir / "uploads", self.scraper_output_dir, self.output_dir, *self.allowed_source_roots]
@@ -80,6 +83,14 @@ class AnalystSettings(BaseSettings):
         return bool(val and val.strip() and not val.startswith("your_"))
 
     def has_llm_credentials(self, model: Optional[str] = None) -> bool:
+        if read_preference().provider == "none":
+            return False
+        if read_preference().provider in {"codex", "gemini"}:
+            return True
+        if uses_account_model(model):
+            return True
+        if model is None and read_preference().provider != "legacy":
+            return primary_model() is not None
         target = (model or self.llm_model or "").lower()
         if target.startswith(("ollama/", "ollama_chat/")):
             return True
@@ -100,6 +111,8 @@ class AnalystSettings(BaseSettings):
         ) or self._is_valid_key(self.ollama_api_base or os.environ.get("OLLAMA_API_BASE"))
 
     def resolve_available_models(self) -> List[str]:
+        if read_preference().provider != "legacy":
+            return [primary_model()] if primary_model() else []
         models: List[str] = []
         if self._is_valid_key(self.gemini_api_key or os.environ.get("GEMINI_API_KEY")):
             models.extend(
@@ -126,6 +139,9 @@ class AnalystSettings(BaseSettings):
         to return the actual available models for the user's API key, falling back to recommended models.
         """
         import httpx
+        if read_preference().provider != "legacy":
+            from agent_ai.models import available_account_models
+            return await available_account_models()
 
         live_models: List[str] = []
         baseline = self.resolve_available_models()
@@ -195,6 +211,8 @@ class AnalystSettings(BaseSettings):
         return merged
 
     def resolve_default_model(self) -> Optional[str]:
+        if read_preference().provider != "legacy":
+            return primary_model()
         if self.llm_model and self.has_llm_credentials(self.llm_model):
             return self.llm_model
         available = self.resolve_available_models()

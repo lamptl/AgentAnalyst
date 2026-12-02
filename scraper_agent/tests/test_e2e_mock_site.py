@@ -116,7 +116,7 @@ async def test_e2e_auth_pagination_deterministic_and_report(tmp_path: Path):
     thread.start()
 
     try:
-        settings = Settings(_env_file=None, data_dir=tmp_path / "data", output_dir=tmp_path / "outputs", allowed_networks=["127.0.0.0/8"])
+        settings = Settings(_env_file=None, data_dir=tmp_path / "data", output_dir=tmp_path / "outputs", allowed_networks=["127.0.0.0/8"], auto_resume_auth=False)
         auth_called = False
 
         async def mock_auth_cb(challenge: AuthChallenge) -> AuthResolution:

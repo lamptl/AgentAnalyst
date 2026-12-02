@@ -1,0 +1,4 @@
+interface:
+  display_name: "Isolated Bug Repair"
+  short_description: "Prepare tested bug fixes for reviewed application"
+  default_prompt: "Use $isolated-bugfix to triage these issues, prepare and test repairs in an isolated snapshot, then show the diff for my approval before applying."

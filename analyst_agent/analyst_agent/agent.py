@@ -21,6 +21,7 @@ from analyst_agent.coordinator.ref_loader import ReferenceProjectLoader
 from analyst_agent.reporter.publisher import ReportPublisher
 from analyst_agent.skills_engine.executor import MultiSkillExecutor
 from analyst_agent.skills_engine.registry import SkillRegistry
+from analyst_agent.skills_engine.telemetry import crash_profile
 from analyst_agent.specialists.deep_dive_agent import DeepDiveEnrichmentAgent, RescrapeCallback
 from analyst_agent.specialists.improvement_agent import GapImprovementAgent
 from analyst_agent.specialists.llm_client import AnalystLLMClient, ObservedLLMClient
@@ -35,7 +36,7 @@ class DataAnalystAgent:
     Autonomous 5-Stage Closed-Loop Data Analysis & Multi-Skill Processing Agent:
     - Stage 1 (Outer Loop Buffer): 0-token cleaning, numeric parsing, content_hash deduplication, mechanical stats.
     - Stage 2 (Chief of Staff Coordinator): Forest-view planning & Reference Project context loading.
-    - Stage 3 (Constrained Inner Loop): Specialist Sub-Agents + Multi-Skill Engine (12+ built-in & custom skills).
+    - Stage 3 (Constrained Inner Loop): Specialist Sub-Agents + Multi-Skill Engine (12 built-in & custom skills).
     - Stage 4 (Independent Verifier & Self-Healing): Audits `_meta.source_url` citations and triggers self-healing loops.
     - Stage 5 (Publisher): Publishes `analysis.json`, `insights.md`, `insights.html`, and per-skill interactive artifacts.
     """
@@ -103,7 +104,7 @@ class DataAnalystAgent:
             raise ValueError("LLM mode requires credentials for the selected model; use auto or deterministic_only.")
         if effective_mode == AnalysisMode.AUTO and not has_creds:
             effective_mode = AnalysisMode.DETERMINISTIC_ONLY
-            warn_msg = "No LLM API key configured; switched to deterministic_only mode (0-token mechanical & multi-skill analysis)."
+            warn_msg = "No AI connection configured; switched to deterministic_only mode (0-token mechanical & multi-skill analysis)."
             warnings.append(warn_msg)
             await _emit("system", "warning", warn_msg, level="warning")
 
@@ -115,6 +116,8 @@ class DataAnalystAgent:
         observed_llm = ObservedLLMClient(llm_client) if use_llm and llm_client else None
         llm_client = observed_llm
         active_model = llm_client.model if (use_llm and llm_client) else None
+        if active_model and active_model.startswith(("codex/", "antigravity/")):
+            warnings.append("Account-backed AI uses your provider's account limits. USD totals exclude account-plan usage.")
         total_tokens = 0
         total_cost = 0.0
 
@@ -146,6 +149,7 @@ class DataAnalystAgent:
         ref_project = ReferenceProjectLoader.load(
             reference_path=request.reference_project_path,
             reference_description=request.reference_project_description,
+            related_locations=[str(item.get("location")) for item in items if item.get("location")],
         )
         if ref_project:
             await _emit(
@@ -303,6 +307,7 @@ class DataAnalystAgent:
             ref_project=ref_project,
             use_llm=use_llm,
             scenario_metric=request.scenario_metric,
+            remediation=request.remediation,
         )
         total_tokens += sk_tokens
         total_cost += sk_cost
@@ -327,10 +332,20 @@ class DataAnalystAgent:
             items, buffer_summary, trends, gap_matrix, action_items,
             ref_project=ref_project, skill_results=skill_results, unchecked_sections=unchecked,
         )
+        profile = crash_profile(items)
+        if profile:
+            verification.goal_status = "partial"
+            verification.goal_gaps = profile.limitations + [
+                "Root causes and patch effectiveness require reproduction and regression tests.",
+                "Release inclusion requires build or commit evidence; a local patch is not a released fix.",
+            ]
+            if not ref_project or not ref_project.source_code_excerpts:
+                verification.goal_gaps.append("No matching source excerpts were available for code-level investigation.")
+            warnings.append("Crash triage is partial: review goal_gaps before acting on remediation or release claims.")
         if not verification.passed:
             warnings.append("Final output failed mechanical integrity checks. See verification details.")
         if verification.unchecked_sections:
-            warnings.append("LLM interpretations are not semantically verified; integrity checks do not establish their truth.")
+            warnings.append("Interpretations are not semantically verified; integrity checks do not establish their truth.")
         warnings = list(dict.fromkeys(warnings))
         await _emit("stage4_verifier", "verifier",
                     f"Final integrity checks: {'PASSED' if verification.passed else 'WARNING'}; scope: {verification.scope}",

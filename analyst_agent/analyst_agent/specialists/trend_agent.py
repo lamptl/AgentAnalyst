@@ -9,7 +9,8 @@ from analyst_agent.config.models import (
     SpecialistPlan,
     TrendFinding,
 )
-from analyst_agent.specialists.llm_client import AnalystLLMClient
+from analyst_agent.specialists.llm_client import AnalystLLMClient, fallback_reason
+from analyst_agent.skills_engine.telemetry import crash_profile
 
 
 class TrendPatternAgent:
@@ -61,6 +62,7 @@ class TrendPatternAgent:
             "You are the Stage 3A Trend & Pattern Specialist Agent operating inside a constrained verification framework. "
             "Every single finding MUST cite real `item_index` and `source_url` values from the provided items list, "
             "and any numerical claim MUST match the Stage 1 Mechanical Stats. Output valid JSON only."
+            " Crash telemetry requires platform, impact, and patch-status analysis. Cross-sectional distributions and overlapping windows are not a temporal trend."
         )
         user_prompt = (
             f"Analysis Goal: {goal}\n"
@@ -113,9 +115,13 @@ class TrendPatternAgent:
 
             if not parsed_trends:
                 self.warnings.append("Trend specialist returned no findings; deterministic fallback used.")
+            if crash_profile(items) and parsed_trends:
+                for finding in parsed_trends:
+                    finding.description = "LLM interpretation (not independently verified): " + finding.description
+                return det_trends + parsed_trends, res.prompt_tokens + res.completion_tokens, res.cost_usd
             return (parsed_trends or det_trends), res.prompt_tokens + res.completion_tokens, res.cost_usd
         except Exception as exc:
-            self.warnings.append(f"Trend specialist used deterministic fallback ({type(exc).__name__}).")
+            self.warnings.append(f"Trend specialist used deterministic fallback ({fallback_reason(exc)}).")
             return det_trends, 0, 0.0
 
     @staticmethod
@@ -127,6 +133,9 @@ class TrendPatternAgent:
         findings: List[TrendFinding] = []
         if not items:
             return findings
+        profile = crash_profile(items)
+        if profile:
+            return profile.trends()
 
         # 1. Quantitative distribution & outlier finding for each numeric metric
         for field_name, stat in buffer_summary.numeric_stats.items():
@@ -161,12 +170,12 @@ class TrendPatternAgent:
             findings.append(
                 TrendFinding(
                     title=f"Quantitative Distribution & Range of '{field_name}'",
-                    category="trend",
+                    category="pattern",
                     description=(
                         f"Across {stat.count} records with '{field_name}', values range from {stat.min} to {stat.max} "
                         f"with a mean of {stat.mean} and median of {stat.median} (IQR: {stat.p25} - {stat.p75})."
                     ),
-                    impact_level="high",
+                    impact_level="medium",
                     metric_support=f"count={stat.count}, min={stat.min}, max={stat.max}, mean={stat.mean}, median={stat.median}",
                     evidence=ev_refs,
                     metric_field=field_name,

@@ -9,14 +9,29 @@ from analyst_agent.config.models import (
     ActionItem, DatasetBufferSummary, EvidenceRef, GapComparisonItem,
     ReferenceProjectContext, SkillOutputResult, TrendFinding, VerificationResult,
 )
+from analyst_agent.skills_engine.telemetry import crash_profile, number
 
 
 class GroundingVerifierAgent:
     """Mechanical integrity checks. A valid reference is not proof of a claim's meaning."""
 
     @staticmethod
-    def metric_issues(trend: TrendFinding, summary: DatasetBufferSummary) -> List[str]:
+    def metric_issues(trend: TrendFinding, summary: DatasetBufferSummary, items: Optional[List[Dict[str, Any]]] = None) -> List[str]:
         if not trend.metric_support:
+            return []
+        if trend.metric_scope == "evidence":
+            if not trend.metric_field or items is None:
+                return [f"Trend '{trend.title}': evidence-scoped metrics require a field and source records."]
+            indices = {ref.item_index for ref in trend.evidence}
+            values = [number(row.get(trend.metric_field)) for row in items if row["_meta"]["item_index"] in indices]
+            values = [value for value in values if value is not None]
+            claims = re.findall(r"\b(sum|count)\s*=\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)", trend.metric_support)
+            keys = re.findall(r"\b([A-Za-z_]\w*)\s*=", trend.metric_support)
+            expected = {"sum": sum(values), "count": len(values)}
+            if not claims or len(claims) != len(keys) or any(
+                not math.isclose(expected[key], float(value), rel_tol=1e-9, abs_tol=0.005) for key, value in claims
+            ):
+                return [f"Trend '{trend.title}': evidence-scoped counts do not match the cited records."]
             return []
         allowed_keys = {"count", "n", "min", "max", "mean", "median", "p25", "p75", "domains", "unique_items"}
         declared_keys = re.findall(r"\b([A-Za-z_]\w*)\s*=", trend.metric_support)
@@ -63,6 +78,7 @@ class GroundingVerifierAgent:
         missing: List[str] = []
         metrics: List[str] = []
         unchecked = list(unchecked_sections or [])
+        profile = crash_profile(items)
 
         def normalize(value: str) -> str:
             return " ".join(value.split()).casefold()
@@ -100,11 +116,20 @@ class GroundingVerifierAgent:
             missing.append("No actionable improvement items were generated.")
         for index, trend in enumerate(trends, 1):
             check(f"Trend #{index}", trend.evidence)
-            metrics.extend(GroundingVerifierAgent.metric_issues(trend, buffer_summary))
+            metrics.extend(GroundingVerifierAgent.metric_issues(trend, buffer_summary, items))
         for index, gap in enumerate(gap_matrix, 1):
             check(f"Gap #{index}", gap.evidence)
         for index, action in enumerate(action_items, 1):
             check(f"Action #{index}", action.evidence)
+            if profile and action.priority == "P0" and not any(
+                lookup.get(ref.item_index, {}).get("severity") == "P0" for ref in action.evidence
+            ):
+                ungrounded.append(f"Action #{index}: P0 priority has no matching input severity evidence.")
+            available_code = ref_project.source_code_excerpts if ref_project else {}
+            if any(path not in available_code for path in action.code_references):
+                invalid.append(f"Action #{index}: code reference does not match a loaded source excerpt.")
+            if action.verification_status == "code_context_available" and not action.code_references:
+                missing.append(f"Action #{index}: code context was claimed without a source reference.")
             if ref_project and not action.target_module_or_area:
                 missing.append(f"Action #{index} is missing target_module_or_area.")
         for sid, skill in (skill_results or {}).items():

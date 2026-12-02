@@ -20,9 +20,11 @@ from scraper_agent.auth.redactor import SecretRedactor
 from scraper_agent.auth.vault import SessionVault
 from scraper_agent.browser.ax_tree import extract_same_domain_links
 from scraper_agent.browser.manager import BrowserManager
-from scraper_agent.browser.policy import NavigationPolicy, origin
+from scraper_agent.browser.policy import AuthenticatedResourceOriginError, NavigationPolicy, UnapprovedOriginError, origin
+from scraper_agent.browser.readiness import RenderedContent, wait_for_crashlytics_content
 from scraper_agent.config.models import (
     AuthMode,
+    AuthChallenge,
     CrawlJobRequest,
     CrawlReport,
     ExtractionMode,
@@ -38,9 +40,9 @@ from scraper_agent.crawler.pagination import PaginationEngine
 from scraper_agent.crawler.rate_limiter import DomainRateLimiter
 from scraper_agent.extractor.deterministic import DeterministicExtractor
 from scraper_agent.extractor.judge import DataQualityJudge
-from scraper_agent.extractor.llm_extractor import LLMExtractor
+from scraper_agent.extractor.llm_extractor import LLMExtractor, LLMModelUnavailableError
 from scraper_agent.extractor.markdown import html_to_clean_markdown
-from scraper_agent.extractor.validation import validate_records
+from scraper_agent.extractor.validation import check_output_schema, normalize_inferred_schema, validate_records
 from scraper_agent.reporter.builder import ReportBuilder
 
 EventCallback = Callable[[JobEvent], Awaitable[None]]
@@ -96,7 +98,7 @@ class CrawlOrchestrator:
         self._settings = settings or get_settings()
         self._vault = SessionVault(self._settings)
         self._redactor = SecretRedactor()
-        self._auth_handler = AuthHandler(self._vault, self._redactor, auth_callback)
+        self._auth_handler = AuthHandler(self._vault, self._redactor, auth_callback, auto_resume=self._settings.auto_resume_auth, defer_save=True)
         self._event_callback = event_callback
         self._cache = CrawlCache(self._settings)
         self._llm = llm_extractor
@@ -121,7 +123,8 @@ class CrawlOrchestrator:
             raise ValueError("job_id must contain only letters, digits, underscores or hyphens.")
         # An orchestrator is reusable; credentials and account state are always per run.
         self._redactor = SecretRedactor()
-        self._auth_handler = AuthHandler(self._vault, self._redactor, self._auth_handler._auth_callback)
+        self._auth_handler = AuthHandler(self._vault, self._redactor, self._auth_handler._auth_callback,
+                                         auto_resume=self._settings.auto_resume_auth, defer_save=True)
         started_at = datetime.now(timezone.utc)
         job_dir = self._settings.output_dir / job_id
         screenshots_dir = job_dir / "screenshots"
@@ -156,9 +159,11 @@ class CrawlOrchestrator:
         status = JobStatus.COMPLETED
 
         policy = NavigationPolicy([str(url) for url in request.urls],
-                                  [str(url) for url in request.auth.allowed_origins], self._settings.allowed_networks)
+                                  [str(url) for url in request.auth.allowed_origins], self._settings.allowed_networks,
+                                  auto_approve=self._settings.origin_approval == 'auto')
         self._auth_handler.allowed_auth_origins = {origin(str(url)) for url in request.auth.allowed_origins}
         browser_mgr = BrowserManager(request.params, policy=policy)
+        self._auth_handler.status_callback = lambda: browser_mgr.last_status
         public_cache = request.auth.mode == AuthMode.NONE and not request.auth.extra_headers
         cache_profile = "public"
         cache_enabled = request.params.use_cache and public_cache
@@ -173,31 +178,64 @@ class CrawlOrchestrator:
             and not self._settings.has_llm_credentials(request.extraction.llm_model)
         ):
             effective_mode = ExtractionMode.MARKDOWN_ONLY
-            warnings.append("No LLM API key configured; switched to markdown_only mode (0 API key).")
+            warnings.append("No AI connection configured; switched to markdown_only mode (no model calls).")
 
         active_llm_model = (
             getattr(llm, "_model", None)
             if effective_mode in (ExtractionMode.AUTO, ExtractionMode.LLM)
             else None
         )
+        if active_llm_model and active_llm_model.startswith(("codex/", "antigravity/")):
+            warnings.append("Account-backed AI uses your provider's account limits. USD totals exclude account-plan usage.")
 
         async def _execute() -> None:
             nonlocal resolved_schema, last_learned_spec, raw_items_extracted, total_prompt_tokens, total_completion_tokens, total_cost_usd, status, duplicate_count, limited_count
+            nonlocal effective_mode, active_llm_model
 
             await self._emit("started", f"Starting crawl job {job_id} (mode={effective_mode.value})", job_id=job_id)
+            if policy.auto_approve:
+                await self._emit('auth_auto', 'Automatic authorization enabled for public HTTP(S) redirects and application APIs; configured secret headers remain origin-bound.')
+
+            if resolved_schema is not None:
+                check_output_schema(resolved_schema)
 
             # Infer schema only when LLM extraction is active
             if resolved_schema is None and effective_mode in (ExtractionMode.AUTO, ExtractionMode.LLM):
                 await self._emit("schema_infer", "Inferring extraction schema from prompt...")
                 try:
-                    resolved_schema = await llm.infer_schema(request.extraction.prompt)
+                    schema_goal = f"Source URLs: {', '.join(str(url) for url in request.urls)}\nExtraction goal: {request.extraction.prompt}"
+                    candidate = await llm.infer_schema(schema_goal)
+                    resolved_schema, schema_warnings = normalize_inferred_schema(candidate) if candidate is not None else (None, [])
+                    for warning in dict.fromkeys([*getattr(llm, "schema_warnings", []), *schema_warnings]):
+                        warnings.append(warning)
+                        await self._emit("warning", warning)
+                except LLMModelUnavailableError as exc:
+                    if effective_mode != ExtractionMode.AUTO:
+                        raise
+                    if request.extraction.css_selectors:
+                        warning = f"Schema inference skipped: {self._redactor.redact(str(exc))} Using explicit CSS selectors."
+                    else:
+                        effective_mode = ExtractionMode.MARKDOWN_ONLY
+                        active_llm_model = None
+                        status = JobStatus.PARTIAL
+                        warning = (
+                            f"{self._redactor.redact(str(exc))} AUTO switched to markdown_only; "
+                            "returning page content instead of structured extraction. "
+                            "Select a model available to your API key to restore LLM extraction."
+                        )
+                    warnings.append(warning)
+                    await self._emit("warning", warning)
                 except Exception as exc:
-                    warnings.append(f"Schema inference fallback: {self._redactor.redact(str(exc))}")
+                    resolved_schema = None
+                    warning = f"Schema inference fallback: {self._redactor.redact(str(exc))} Continuing without an inferred schema."
+                    warnings.append(warning)
+                    await self._emit("warning", warning)
+                    status = JobStatus.PARTIAL
 
             # A named account snapshot is authoritative; never merge global domain/SSO profiles.
             first_domain = request.auth.profile_name or urlparse(str(request.urls[0])).netloc
             storage_state = None
-            if request.auth.mode in (AuthMode.AUTO, AuthMode.PROFILE):
+            if request.auth.mode in (AuthMode.AUTO, AuthMode.PROFILE, AuthMode.INTERACTIVE):
                 storage_state = self._vault.load_storage_state(first_domain)
                 if storage_state:
                     self._redactor.add_storage_state(storage_state)
@@ -207,8 +245,83 @@ class CrawlOrchestrator:
             await browser_mgr.start(
                 storage_state=storage_state,
                 extra_headers=request.auth.extra_headers or None,
+                http_credentials=({'username': request.auth.username, 'password': request.auth.password,
+                    'origin': origin(str(request.urls[0]))} if request.auth.mode != AuthMode.NONE
+                    and request.auth.username and request.auth.password else {}),
             )
             page: Page = await browser_mgr.new_page()
+            rendered: Optional[RenderedContent] = None
+            loaded_approvals = set()
+
+            async def navigate_with_approval(target_url: str):
+                nonlocal page, rendered
+                profile = self._auth_handler.domain_for(target_url, request.auth)
+                source_origin = origin(target_url)
+                binding = (profile, source_origin)
+                if request.auth.mode != AuthMode.NONE and binding not in loaded_approvals:
+                    remembered = self._vault.load_remembered_origins(profile, target_url)
+                    policy.origins.update(remembered)
+                    self._auth_handler.allowed_auth_origins.update(remembered)
+                    loaded_approvals.add(binding)
+                    if remembered:
+                        await self._emit('auth_origins_loaded', f"Loaded {len(remembered)} remembered origin(s) for profile '{profile}' on {source_origin}")
+                for _ in range(8):
+                    try:
+                        response = await browser_mgr.goto(
+                            page, target_url, wait_until=request.params.wait_until,
+                            timeout=request.params.page_timeout_ms,
+                        )
+                        # SPAs may redirect after the initial DOM has loaded.
+                        try:
+                            await page.wait_for_load_state("networkidle", timeout=4000)
+                        except Exception:
+                            await page.wait_for_timeout(1500)
+                        browser_mgr.check_navigation()
+                        rendered = await wait_for_crashlytics_content(page, request.params.page_timeout_ms, browser_mgr.check_navigation)
+                        browser_mgr.check_navigation()
+                        return response
+                    except UnapprovedOriginError as exc:
+                        callback = self._auth_handler._auth_callback
+                        if request.auth.mode == AuthMode.NONE or callback is None:
+                            raise
+                        # Origin consent can never override the network restrictions.
+                        api_origin = isinstance(exc, AuthenticatedResourceOriginError)
+                        requested = sorted(set([exc.origin, *browser_mgr.pending_api_origins()])) if api_origin else [exc.origin]
+                        for target in requested:
+                            await policy.validate(target, top_level=False)
+                        await self._emit("auth_required", f"Review {'authenticated application API origins' if api_origin else 'sign-in redirect'} before continuing: {', '.join(requested)}")
+                        resolution = await callback(AuthChallenge(
+                            url=exc.origin, domain=profile,
+                            challenge_type="origin_approval",
+                            origin_purpose='api' if api_origin else 'navigation',
+                            requested_origins=requested, source_origin=source_origin,
+                            reason=("The application needs to send authenticated requests to this API to load data. Approve only if you trust this service origin."
+                                    if api_origin else "The page is redirecting to an origin that has not been approved. Continue only if you trust this destination."),
+                            is_headful=not browser_mgr.is_headless,
+                        ))
+                        if resolution.action != "approve_origin":
+                            raise PermissionError(f"{'API' if api_origin else 'Sign-in'} origin was not approved: {exc.origin}") from exc
+                        policy.origins.update(requested)
+                        self._auth_handler.allowed_auth_origins.update(requested)
+                        # An explicitly approved retry is not a policy violation.
+                        approved_errors = {str(AuthenticatedResourceOriginError(target)) for target in requested} if api_origin else {str(exc)}
+                        policy.violations[:] = [v for v in policy.violations if v not in approved_errors]
+                        if getattr(resolution, 'remember_origins', False):
+                            self._vault.remember_origins(profile, target_url, requested)
+                            await self._emit('auth_origins_saved', f"Remembered {len(requested)} approved origin(s) for profile '{profile}' on {source_origin}")
+                        auth_events.append(f"User approved {'API' if api_origin else 'sign-in'} origin for this job: {', '.join(requested)}")
+                        await self._emit("auth_origin_approved", f"{'API' if api_origin else 'Sign-in'} origins approved for this job: {', '.join(requested)}")
+                        page = await browser_mgr.replace_page()
+                raise PermissionError("Too many sign-in redirects; review the task's trusted origins.")
+
+            async def switch_account(target_url: str) -> Page:
+                nonlocal page
+                # Start without the previous account's cookies, IndexedDB or credential headers.
+                await browser_mgr.close_browser_only()
+                await browser_mgr.start(headless_override=False, extra_headers={}, http_credentials={})
+                page = await browser_mgr.new_page()
+                await navigate_with_approval(target_url)
+                return page
 
             pagination = PaginationEngine(request.pagination, request.params.max_pages)
             page_counter = 0
@@ -247,6 +360,9 @@ class CrawlOrchestrator:
                     page_cost = 0.0
                     screenshot_path: Optional[str] = None
                     page_warnings: List[str] = []
+                    cached = None
+                    rendered = None
+                    source_empty = False
 
                     try:
                         await policy.validate(target_url)
@@ -255,7 +371,8 @@ class CrawlOrchestrator:
                             if cache_enabled
                             else None
                         )
-                        if cached and AuthDetector.is_login_html(cached.get("html", ""), target_url):
+                        if cached and (AuthDetector.is_login_html(cached.get("html", ""), target_url)
+                                       or AuthDetector.is_access_denied_html(cached.get("html", ""), cached.get("final_url") or target_url)):
                             # Never use a cached login wall; purge it and fetch live
                             self._cache.delete_page(target_url, profile_name=cache_profile)
                             cached = None
@@ -271,26 +388,20 @@ class CrawlOrchestrator:
                             await rate_limiter.wait(target_url)
                             is_virtual_anchor = "#" in target_url and target_url.split("#", 1)[0] == page.url.split("#", 1)[0]
                             if not is_virtual_anchor:
-                                resp = await browser_mgr.goto(
-                                    page, target_url,
-                                    wait_until=request.params.wait_until,
-                                    timeout=request.params.page_timeout_ms,
-                                )
+                                resp = await navigate_with_approval(target_url)
                                 status_code = resp.status if resp else None
                                 rate_limiter.record_status(target_url, status_code)
                                 if status_code and status_code >= 400 and status_code not in (401, 403):
                                     raise RuntimeError(f"HTTP {status_code} response is not a successful crawl.")
-                                # Allow SPAs (e.g. Firebase Console) to trigger client-side auth redirects or render data
-                                try:
-                                    await page.wait_for_load_state("networkidle", timeout=4000)
-                                except Exception:
-                                    await page.wait_for_timeout(1500)
-
+                            else:
+                                rendered = await wait_for_crashlytics_content(page, request.params.page_timeout_ms, browser_mgr.check_navigation)
                             if request.params.wait_for_selector:
                                 await page.wait_for_selector(
                                     request.params.wait_for_selector,
                                     timeout=request.params.page_timeout_ms,
                                 )
+
+                            browser_mgr.check_navigation()
 
                             # Check Authentication / CAPTCHA
                             detection = await AuthDetector.inspect(page, status_code=status_code, initial_url=target_url)
@@ -309,10 +420,12 @@ class CrawlOrchestrator:
                                 auth_events.append(f"Auth challenge at {page.url}: {detection.reason}")
 
                                 # If interactive mode requested or CAPTCHA detected while headless, switch to headful
-                                if (
+                                if request.auth.mode != AuthMode.NONE and (
                                     (request.auth.mode == AuthMode.INTERACTIVE or detection.challenge_type == "captcha")
-                                    and browser_mgr.is_headless
-                                ):
+                                    or (self._settings.auto_resume_auth and self._auth_handler._auth_callback is not None
+                                        and not (request.auth.username and request.auth.password)
+                                        and detection.challenge_type != 'access_denied')
+                                ) and browser_mgr.is_headless:
                                     page = await browser_mgr.reopen_headful(page.url)
 
                                 resolved, page = await self._auth_handler.handle_challenge(
@@ -324,8 +437,13 @@ class CrawlOrchestrator:
                                     is_headful=not browser_mgr.is_headless,
                                     reopen_headful_cb=browser_mgr.reopen_headful,
                                     initial_url=target_url,
+                                    restore_state_cb=browser_mgr.restore_session,
+                                    switch_account_cb=switch_account,
                                 )
                                 if not resolved:
+                                    recheck = await AuthDetector.inspect(page, initial_url=target_url)
+                                    if recheck.challenge_type == "access_denied":
+                                        raise PermissionError(recheck.reason)
                                     raise PermissionError(f"Authentication failed or aborted: {detection.reason}")
                                 auth_events.append(f"Authentication resolved for {page.url}")
                                 await self._emit("auth_resolved", f"Authentication resolved for {page.url}")
@@ -334,6 +452,13 @@ class CrawlOrchestrator:
                                     await page.wait_for_load_state("networkidle", timeout=5000)
                                 except Exception:
                                     await page.wait_for_timeout(2000)
+
+                                await navigate_with_approval(target_url)
+
+                            # SPA permission errors may render after the initial login check.
+                            final_check = await AuthDetector.inspect(page, initial_url=target_url)
+                            if final_check.required:
+                                raise PermissionError(final_check.reason)
 
                             if request.params.capture_screenshots:
                                 screenshot_path = str(screenshots_dir / f"page_{page_counter}.png")
@@ -344,15 +469,36 @@ class CrawlOrchestrator:
                             status_code = getattr(browser_mgr, "last_status", None) or status_code
                             if status_code and status_code >= 400:
                                 raise RuntimeError(f"HTTP {status_code} response is not a successful crawl.")
-                            self._redactor.add_storage_state(await browser_mgr.context.storage_state())
+                            current_state = await browser_mgr.context.storage_state(indexed_db=True)
+                            self._redactor.add_storage_state(current_state)
                             html = self._redactor.redact(await page.content()).replace("<REDACTED>", "[REDACTED]")
+                            # Inspect rendered text, not hidden error templates in the HTML bundle.
+                            final_check = await AuthDetector.inspect(page, initial_url=target_url)
+                            if final_check.required:
+                                raise PermissionError(final_check.reason)
+                            profile = self._auth_handler.domain_for(target_url, request.auth)
+                            if (request.auth.mode != AuthMode.NONE and request.auth.save_session
+                                    and self._auth_handler.save_session_override is not False
+                                    and (self._auth_handler.save_session_override is True or self._vault.has_profile(profile)
+                                         or (request.auth.username and request.auth.password))):
+                                self._vault.save_storage_state(profile, current_state)
+                                await self._emit("auth_profile_saved", f"Updated saved session profile for '{profile}'")
                             markdown = html_to_clean_markdown(html)
+                            if rendered and rendered.state in {'ready', 'empty'}:
+                                markdown = self._redactor.redact(rendered.text)
+                                source_empty = rendered.state == 'empty'
+                                await self._emit('content_ready',
+                                    f'Crashlytics content ready: {rendered.rows} row(s), {rendered.issue_links} issue link(s), state={rendered.state}.')
+                                if source_empty and not request.extraction.allow_empty:
+                                    raise ValueError('Crashlytics reports no issues for the current filters. Check the date/version filters; set extraction.allow_empty=true only if an empty result is expected.')
 
                         page_title = self._extract_html_title(html)
 
                         # Extraction routing: MARKDOWN_ONLY -> CSS/Deterministic -> LLM
                         learned_spec = request.extraction.css_selectors or learned_spec
-                        if effective_mode == ExtractionMode.MARKDOWN_ONLY:
+                        if source_empty:
+                            await self._emit('source_empty', 'Crashlytics reports an empty result for the current filters; no extraction call was made.')
+                        elif effective_mode == ExtractionMode.MARKDOWN_ONLY:
                             page_items = [
                                 {
                                     "page_index": page_counter,
@@ -376,7 +522,7 @@ class CrawlOrchestrator:
 
                         if (
                             effective_mode in (ExtractionMode.AUTO, ExtractionMode.LLM)
-                            and not page_items
+                            and not page_items and not source_empty
                         ):
                             await self._emit("extracting", f"Extracting data with LLM from {target_url}")
                             llm_res = await llm.extract(
@@ -447,7 +593,12 @@ class CrawlOrchestrator:
                         if effective_mode == ExtractionMode.MARKDOWN_ONLY and not markdown.strip():
                             page_items = []
                         if not page_items and not request.extraction.allow_empty:
-                            raise ValueError("No usable records extracted; check selectors, schema or source content.")
+                            detail = f"Source text: {len(markdown)} characters."
+                            if rendered:
+                                detail += f" Crashlytics rendered {rendered.rows} row(s) and {rendered.issue_links} issue link(s)."
+                            if page_warnings:
+                                detail += ' ' + ' | '.join(dict.fromkeys(page_warnings))[:700]
+                            raise ValueError(f"No usable records extracted via {extraction_method}; check the extraction prompt/schema. {detail}")
                         if page_warnings:
                             status = JobStatus.PARTIAL
                         if cache_enabled and not cached and page_items and not AuthDetector.is_login_html(html, final_url):
@@ -455,7 +606,8 @@ class CrawlOrchestrator:
                                                  status_code, profile_name=cache_profile, final_url=final_url)
                         elif cached and not page_items:
                             self._cache.delete_page(target_url, profile_name=cache_profile)
-                        page_warnings.extend(DataQualityJudge.evaluate_page(html, page_items, target_url))
+                        if not source_empty:
+                            page_warnings.extend(DataQualityJudge.evaluate_page(html, page_items, target_url))
                         warnings.extend(page_warnings)
 
                         raw_items_extracted += len(page_items)
@@ -546,6 +698,12 @@ class CrawlOrchestrator:
                                             queue.append((link, current_depth + 1))
 
                     except Exception as exc:
+                        if request.params.capture_screenshots and screenshot_path is None:
+                            try:
+                                screenshot_path = str(screenshots_dir / f'error_p{page_counter}.png')
+                                await browser_mgr.screenshot(page, screenshot_path, self._redactor)
+                            except Exception:
+                                screenshot_path = None
                         err_msg = self._redactor.redact(str(exc))
                         errors.append(self._redactor.redact(f"Page {page_counter} ({target_url}): {err_msg}"))
                         warnings.extend(page_warnings)
@@ -553,8 +711,13 @@ class CrawlOrchestrator:
                             PageCrawlRecord(
                                 page_index=page_counter,
                                 url=target_url,
+                                final_url=page.url if not cached else final_url,
+                                title=page_title,
                                 status_code=status_code,
                                 success=False,
+                                extraction_method=extraction_method,
+                                tokens_used=page_tokens,
+                                cost_usd=page_cost,
                                 duration_s=time.monotonic() - t0,
                                 screenshot_path=screenshot_path,
                                 error=err_msg,
@@ -581,6 +744,8 @@ class CrawlOrchestrator:
             await browser_mgr.close()
         if policy.violations:
             warnings.extend(policy.violations)
+            for violation in dict.fromkeys(policy.violations):
+                await self._emit("warning", violation)
             if status == JobStatus.COMPLETED:
                 status = JobStatus.PARTIAL if items else JobStatus.FAILED
 

@@ -3,7 +3,7 @@
 > **Path Convention:** Replace `<PATH_TO_REPO>` with the absolute path to your cloned `scraper_agent` directory (run `pwd` inside the repo). On Windows, use `<PATH_TO_REPO>\.venv\Scripts\scraper-agent.exe`.
 
 > **API Key vs. 0-API-Key Mode:**
-> - **0-API-Key (Recommended for Skill/MCP):** Omit `GEMINI_API_KEY` (or pass `extract_mode: "markdown_only"`). `scraper-agent` returns Clean Markdown so **Antigravity extracts the data using its own built-in model**.
+> - **0-API-Key (Recommended for Skill/MCP):** Omit `GEMINI_API_KEY` (or pass `extract_mode: "markdown_only"`). `scraper-agent` returns clean Markdown so **Antigravity extracts the data using its own built-in model**.
 > - **Internal Scraper LLM:** Provide `GEMINI_API_KEY` so `scraper-agent` performs JSON extraction and learns CSS selectors for pages 2..N directly.
 
 ---

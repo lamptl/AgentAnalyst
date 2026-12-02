@@ -13,6 +13,7 @@ from analyst_agent.config.models import (
     AnalysisRequest,
     PipelineTaskRequest,
     SkillSpec,
+    RemediationOptions,
 )
 from analyst_agent.config.settings import get_analyst_settings
 from analyst_agent.pipeline import TaskManagerAgent
@@ -33,10 +34,9 @@ def _tool_definitions() -> List[Dict[str, Any]]:
         {
             "name": "run_end_to_end_pipeline",
             "description": (
-                "Master Task Manager Agent: takes target URL(s) to scrape (and/or existing data_sources), "
-                "runs Stage 1 Web Scraping (with mandatory _meta.source_url), Stage 1B 0-token Refinery Buffer, "
-                "Stage 2 Chief Coordinator, Stage 3 Multi-Skill Processing (choose any combination of 12+ skills: "
-                f"{', '.join(ALL_BUILTIN_SKILL_IDS)}), and Stage 4 Grounding Verifier with Self-Healing."
+                "Collect web data or load existing datasets, prepare records, run selected analysis skills, "
+                "check source integrity, and publish reports. Each record retains _meta.source_url provenance. "
+                f"Built-in skills: {', '.join(ALL_BUILTIN_SKILL_IDS)}. Custom skills are also supported."
             ),
             "inputSchema": {
                 "type": "object",
@@ -84,15 +84,17 @@ def _tool_definitions() -> List[Dict[str, Any]]:
                     "reference_project_path": {"type": ["string", "null"], "default": None},
                     "reference_project_description": {"type": ["string", "null"], "default": None},
                     "scenario_metric": {"type": ["string", "null"], "default": None, "description": "Explicit numeric field for descriptive quartile bounds; not a forecast."},
+                    "remediation": {"anyOf": [RemediationOptions.model_json_schema(), {"type": "null"}],
+                                    "description": "Explicit opt-in for isolated_bugfix. Prepares a draft only; application requires separate user approval."},
                 },
             },
         },
         {
             "name": "analyze_scraped_data",
             "description": (
-                "Run the 5-stage closed-loop Data Analyst Agent with multiple Data Processing Skills on one or more "
-                "scraper_agent outputs (data.json or job directory). Supports 12+ built-in skills, custom skills, "
-                "Reference Project Gap Analysis, and _meta.source_url citation verification."
+                "Analyze one or more scraper_agent outputs (data.json files or job directories). "
+                "Run built-in or custom skills, compare results with a reference project, "
+                "and check _meta.source_url citation integrity."
             ),
             "inputSchema": {
                 "type": "object",
@@ -123,6 +125,8 @@ def _tool_definitions() -> List[Dict[str, Any]]:
                         "default": "auto",
                     },
                     "scenario_metric": {"type": ["string", "null"], "default": None},
+                    "remediation": {"anyOf": [RemediationOptions.model_json_schema(), {"type": "null"}],
+                                    "description": "Explicit opt-in for isolated_bugfix; accepts max_groups, group_ids, and test_commands."},
                     "reference_project_path": {
                         "type": ["string", "null"],
                         "default": None,
@@ -138,7 +142,7 @@ def _tool_definitions() -> List[Dict[str, Any]]:
         },
         {
             "name": "list_data_skills",
-            "description": "List all 12+ built-in and custom Data Processing Skills available in analyst-agent.",
+            "description": "List the built-in and custom data processing skills available in analyst-agent.",
             "inputSchema": {"type": "object", "properties": {}},
         },
         {
@@ -164,6 +168,18 @@ def _tool_definitions() -> List[Dict[str, Any]]:
                     "outputs_dir": {"type": ["string", "null"], "default": None},
                 },
             },
+        },
+        {
+            "name": "preview_repair_draft",
+            "description": "Read the exact repair diff, revision, and test results before asking the user to approve application.",
+            "inputSchema": {"type": "object", "properties": {"draft_id": {"type": "string"}}, "required": ["draft_id"]},
+        },
+        {
+            "name": "apply_repair_draft",
+            "description": "Apply the exact reviewed draft to its source project. Call only after the user explicitly approves this revision. Never call automatically during analysis or repair preparation.",
+            "inputSchema": {"type": "object", "properties": {"draft_id": {"type": "string"}, "revision": {"type": "string"},
+                                                                "confirm": {"type": "boolean", "const": True}},
+                            "required": ["draft_id", "revision", "confirm"]},
         },
     ]
 
@@ -207,6 +223,7 @@ async def handle_mcp_request(request: Dict[str, Any]) -> Dict[str, Any] | None:
                     reference_project_path=args.get("reference_project_path"),
                     reference_project_description=args.get("reference_project_description"),
                     scenario_metric=args.get("scenario_metric"),
+                    remediation=RemediationOptions.model_validate(args["remediation"]) if args.get("remediation") else None,
                 )
                 manager = TaskManagerAgent()
                 p_res = await manager.run_task(p_req)
@@ -231,6 +248,7 @@ async def handle_mcp_request(request: Dict[str, Any]) -> Dict[str, Any] | None:
                     reference_project_path=args.get("reference_project_path"),
                     reference_project_description=args.get("reference_project_description"),
                     scenario_metric=args.get("scenario_metric"),
+                    remediation=RemediationOptions.model_validate(args["remediation"]) if args.get("remediation") else None,
                 )
                 agent = DataAnalystAgent()
                 report = await agent.run(req)
@@ -242,6 +260,14 @@ async def handle_mcp_request(request: Dict[str, Any]) -> Dict[str, Any] | None:
                         }
                     ]
                 }
+            elif tool_name in {"preview_repair_draft", "apply_repair_draft"}:
+                from analyst_agent.remediation import RepairDrafts
+                manager = RepairDrafts(get_analyst_settings())
+                if tool_name == "preview_repair_draft":
+                    payload = manager.preview(args["draft_id"])
+                else:
+                    payload = await asyncio.to_thread(manager.apply, args["draft_id"], args["revision"], args.get("confirm") is True)
+                result = {"content": [{"type": "text", "text": json.dumps(payload, indent=2, ensure_ascii=False)}]}
             elif tool_name == "list_data_skills":
                 skills = [s.model_dump(mode="json") for s in SkillRegistry().list_all()]
                 result = {

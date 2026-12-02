@@ -10,7 +10,8 @@ from analyst_agent.config.models import (
     ReferenceProjectContext,
     SpecialistPlan,
 )
-from analyst_agent.specialists.llm_client import AnalystLLMClient
+from analyst_agent.specialists.llm_client import AnalystLLMClient, fallback_reason
+from analyst_agent.skills_engine.telemetry import crash_profile
 
 
 class ChiefAnalystCoordinator:
@@ -91,7 +92,7 @@ class ChiefAnalystCoordinator:
             )
             return plan, res.prompt_tokens + res.completion_tokens, res.cost_usd
         except Exception as exc:
-            self.warnings.append(f"Coordinator used deterministic fallback ({type(exc).__name__}).")
+            self.warnings.append(f"Coordinator used deterministic fallback ({fallback_reason(exc)}).")
             return det_plan, 0, 0.0
 
     @staticmethod
@@ -124,7 +125,8 @@ class ChiefAnalystCoordinator:
             if u and u not in candidate_urls:
                 candidate_urls.append(u)
 
-        return SpecialistPlan(
+        profile = crash_profile(items)
+        plan = SpecialistPlan(
             forest_view_summary=forest_summary,
             root_themes=top_kw or ["general_dataset_analysis"],
             has_reference_project=ref_project is not None,
@@ -141,9 +143,18 @@ class ChiefAnalystCoordinator:
                     "Enrich records with normalized category, sentiment, and key tags; flag or deep-scrape sparse items."
                 ),
                 "improvement_agent": (
-                    f"Perform 1-on-1 gap comparison against Reference Project '{ref_project.name}' and propose prioritized P0/P1/P2 improvements."
+                    f"Perform direct gap comparison against Reference Project '{ref_project.name}' and propose prioritized P0/P1/P2 improvements."
                     if ref_project
                     else "Synthesize market best practices, unmet needs, and actionable strategic improvements from the dataset."
                 ),
             },
         )
+        if profile:
+            plan.root_themes = sorted({str(row.get("category") or row.get("issue_type") or "crash") for row in items})[:8]
+            plan.forest_view_summary = profile.summary()
+            plan.specialist_instructions.update({
+                "trend_agent": "Rank observed crash impact across all platforms; overlapping window totals are not a time series.",
+                "deep_dive_agent": "Preserve error category, file, method, and input-reported patch status. Sentiment is not applicable.",
+                "improvement_agent": "Separate reported patches, unfixed issues, and historical issues. Inspect matched code, state hypotheses and required tests; never assert release inclusion without build evidence.",
+            })
+        return plan

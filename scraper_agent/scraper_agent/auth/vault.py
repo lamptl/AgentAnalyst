@@ -15,6 +15,30 @@ from cryptography.fernet import Fernet, InvalidToken
 from scraper_agent.config.settings import Settings, get_settings
 
 
+def load_or_create_vault_key(settings: Settings) -> bytes:
+    """Atomically publish the installation key shared by encrypted, purpose-separated stores."""
+    if settings.vault_key:
+        return settings.vault_key.encode("utf-8")
+    directory = settings.data_dir.expanduser()
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    key_file = directory / ".vault.key"
+    if key_file.exists():
+        return key_file.read_bytes().strip()
+    fd, temporary = tempfile.mkstemp(dir=directory, prefix=".key-")
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(Fernet.generate_key())
+            stream.flush()
+            os.fsync(stream.fileno())
+        try:
+            os.link(temporary, key_file)
+        except FileExistsError:
+            pass
+        return key_file.read_bytes().strip()
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
 class SessionVault:
     """Encrypted storage for Playwright storage_state (cookies & localStorage) per domain."""
 
@@ -25,25 +49,7 @@ class SessionVault:
         self._fernet = Fernet(self._load_or_create_key())
 
     def _load_or_create_key(self) -> bytes:
-        if self._settings.vault_key:
-            return self._settings.vault_key.encode("utf-8")
-        key_file = self._settings.data_dir / ".vault.key"
-        if key_file.exists():
-            return key_file.read_bytes().strip()
-        key = Fernet.generate_key()
-        fd, temporary = tempfile.mkstemp(dir=self._settings.data_dir, prefix=".key-")
-        try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(key)
-                stream.flush()
-                os.fsync(stream.fileno())
-            try:
-                os.link(temporary, key_file)  # Publish a complete key without overwriting another creator.
-            except FileExistsError:
-                pass
-            return key_file.read_bytes().strip()
-        finally:
-            Path(temporary).unlink(missing_ok=True)
+        return load_or_create_vault_key(self._settings)
 
     @staticmethod
     def normalize_profile_name(name_or_url: str) -> str:
@@ -66,16 +72,49 @@ class SessionVault:
 
     def save_storage_state(self, profile_name: str, storage_state: Dict[str, Any]) -> Path:
         path = self._profile_path(profile_name)
-        raw = json.dumps(storage_state, ensure_ascii=False).encode("utf-8")
+        self._write_encrypted(path, storage_state)
+        return path
+
+    def _write_encrypted(self, path: Path, value: Dict[str, Any]) -> None:
+        raw = json.dumps(value, ensure_ascii=False).encode("utf-8")
         encrypted = self._fernet.encrypt(raw)
-        fd, temporary = tempfile.mkstemp(dir=self._profiles_dir, prefix=".profile-")
+        fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=".profile-")
         try:
             with os.fdopen(fd, "wb") as stream:
                 stream.write(encrypted)
             os.replace(temporary, path)
         finally:
             Path(temporary).unlink(missing_ok=True)
-        return path
+
+    def _approvals_path(self, profile_name: str) -> Path:
+        return self._settings.data_dir / 'origin_approvals' / self.normalize_profile_name(profile_name)
+
+    def remember_origins(self, profile_name: str, source_url: str, origins: List[str]) -> None:
+        from scraper_agent.browser.policy import origin
+        source = origin(source_url)
+        normalized = {origin(value) for value in origins}
+        if any('*' in value for value in normalized):
+            raise ValueError('Remembered approvals must be exact origins, not wildcards.')
+        directory = self._approvals_path(profile_name)
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        # Independent grant files avoid lost updates between simultaneous jobs.
+        for target in normalized:
+            key = hashlib.sha256((source + '\0' + target).encode()).hexdigest()
+            self._write_encrypted(directory / (key + '.enc'), {'source': source, 'origin': target})
+
+    def load_remembered_origins(self, profile_name: str, source_url: str) -> List[str]:
+        from scraper_agent.browser.policy import origin
+        source = origin(source_url)
+        approved = set()
+        for path in self._approvals_path(profile_name).glob('*.enc'):
+            try:
+                grant = json.loads(self._fernet.decrypt(path.read_bytes()))
+                target = origin(grant['origin'])
+                if grant['source'] == source and '*' not in target:
+                    approved.add(target)
+            except (InvalidToken, ValueError, KeyError, TypeError, AttributeError, FileNotFoundError):
+                continue
+        return sorted(approved)
 
     def load_storage_state(self, profile_name: str) -> Optional[Dict[str, Any]]:
         path = self._profile_path(profile_name)
@@ -129,6 +168,13 @@ class SessionVault:
         path = self._profile_path(profile_name)
         existed = path.exists()
         path.unlink(missing_ok=True)
+        approvals = self._approvals_path(profile_name)
+        if approvals.is_symlink():
+            approvals.unlink()
+            existed = True
+        elif approvals.exists():
+            shutil.rmtree(approvals)
+            existed = True
         return self._purge_legacy_runtime() or existed
 
     def clear_all_profiles(self) -> int:
@@ -136,5 +182,10 @@ class SessionVault:
         for p in self._profiles_dir.glob("*.enc"):
             p.unlink()
             count += 1
+        approvals = self._settings.data_dir / 'origin_approvals'
+        if approvals.is_symlink():
+            approvals.unlink()
+        elif approvals.exists():
+            shutil.rmtree(approvals)
         self._purge_legacy_runtime()
         return count

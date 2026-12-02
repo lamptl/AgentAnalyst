@@ -13,9 +13,8 @@ def get_analyst_tool_schemas() -> List[Dict[str, Any]]:
             "function": {
                 "name": "run_end_to_end_pipeline",
                 "description": (
-                    "Master Task Manager Agent: takes target URL(s) and/or existing data.json paths, "
-                    "runs web scraping, 0-token buffer refinery, multi-skill data analysis (12+ skills), "
-                    "Reference Project gap comparison, and independent _meta.source_url citation verification."
+                    "Collect web data or load existing data.json files, prepare records, run analysis skills, "
+                    "compare findings with a reference project, and check _meta.source_url citation integrity."
                 ),
                 "parameters": PipelineTaskRequest.model_json_schema(),
             },

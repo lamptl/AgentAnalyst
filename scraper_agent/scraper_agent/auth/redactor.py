@@ -41,6 +41,23 @@ class SecretRedactor:
                 value = str(pair.get("value") or "")
                 if len(value) >= 8 and any(word in pair.get("name", "").lower() for word in ("token", "secret", "auth", "session", "key")):
                     self.add_secret(value)
+            for database in entry.get("indexedDB", []):
+                for store in database.get("stores", []):
+                    auth_store = any(word in (database.get("name", "") + store.get("name", "")).lower()
+                                     for word in ("auth", "token", "session"))
+                    for record in store.get("records", []):
+                        self._register_stored_secrets(record.get("value"), auth_store)
+
+    def _register_stored_secrets(self, value: Any, sensitive: bool = False) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                is_sensitive = sensitive or any(word in str(key).lower() for word in ("token", "secret", "password", "authorization"))
+                self._register_stored_secrets(item, is_sensitive)
+        elif isinstance(value, list):
+            for item in value:
+                self._register_stored_secrets(item, sensitive)
+        elif sensitive and isinstance(value, str) and len(value) >= 8:
+            self.add_secret(value)
 
     def redact(self, text: str) -> str:
         for secret in sorted(self._secrets, key=len, reverse=True):
