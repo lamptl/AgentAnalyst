@@ -154,7 +154,7 @@ async def test_api_model_is_exact_and_failures_do_not_fall_back(monkeypatch):
 async def test_normalization_filters_recommended_skills_and_auto_adds_forecast_for_metric(monkeypatch):
     save_preference(ConnectionPreference(provider="codex"))
     data = result_data(
-        recommended_skills=["slide_deck_builder", "unknown_skill", "isolated_bugfix", "slide_deck_builder"],
+        recommended_skills=["executive_report", "slide_deck_builder", "unknown_skill", "isolated_bugfix", "slide_deck_builder"],
         recommended_params={"scenario_metric": "price_num", "export_formats": ["html", "csv"], "max_pages": 5},
     )
     monkeypatch.setattr(
@@ -178,3 +178,13 @@ async def test_normalization_filters_recommended_skills_and_auto_adds_forecast_f
         "max_pages": 5,
         "max_items": None,
     }
+
+
+@pytest.mark.parametrize("workbench", ["analyst", "scraper"])
+def test_no_skills_recommended_when_catalog_is_empty(workbench):
+    request = normalization.NormalizationRequest(**request_data(workbench=workbench))
+    result = normalization.NormalizedPrompts(**result_data(
+        recommended_skills=["slide_deck_builder", "unknown_skill"],
+        recommended_params={"scenario_metric": "price_num"},
+    ))
+    assert normalization._filter_recommendations(request, result).recommended_skills == []

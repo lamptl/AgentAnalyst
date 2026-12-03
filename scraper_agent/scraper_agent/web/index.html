@@ -620,6 +620,7 @@
         const params = result.restore_params || result.recommended_params || {};
         if (params.max_pages != null) document.getElementById('maxPages').value = String(params.max_pages);
         if (params.max_items != null) document.getElementById('maxItems').value = String(params.max_items);
+        else if (result.restore_params) document.getElementById('maxItems').value = '';
       }
     });
     loadDefaults();
@@ -717,6 +718,10 @@
       appendLog(`[started] Created job ${currentJobId}`, 'text-sky-400');
       connectJob(currentJobId);
       } catch (error) {
+        if (error.name === 'NormalizationReviewRequired') {
+          setJobStatus('IDLE');
+          return;
+        }
         setJobStatus('FAILED', 'error');
         window.WorkbenchUI?.showError(error.message || 'Unable to reach the host. Check the connection and retry.');
         appendLog(error.message || 'Unable to reach the host. Check the connection and retry.', 'text-rose-400');

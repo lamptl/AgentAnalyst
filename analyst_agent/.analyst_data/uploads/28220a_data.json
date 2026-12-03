@@ -1,0 +1,2534 @@
+{
+  "job_id": "scrape_analysis_32c7257069",
+  "status": "partial",
+  "effective_mode": "auto",
+  "llm_model": "antigravity/auto",
+  "started_at": "2026-12-03T01:33:17.476230Z",
+  "completed_at": "2026-12-03T01:36:21.093135Z",
+  "seed_urls": [
+    "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh"
+  ],
+  "extraction_prompt": "Thu thập toàn bộ bản ghi kết quả quay thưởng thực tế của xổ số kiến thiết tỉnh Tây Ninh (XSTN) từ https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh có ngày quay thưởng nằm trong khoảng từ 2026-10-03 đến hết 2026-12-03 (múi giờ Asia/Saigon). Duyệt theo dữ liệu lịch sử/phân trang trên chính nguồn này đến khi bao phủ đủ mốc ngày 2026-10-03 mà không giả định số trang cố định. Với mỗi số trúng thưởng ở tất cả các hạng giải (từ Giải Đặc biệt đến Giải Tám), trích xuất nguyên bản dưới dạng chuỗi ký tự để giữ nguyên các chữ số 0 ở đầu, giữ nguyên mọi lần xuất hiện lặp lại theo từng kỳ quay và từng hạng giải (không loại bỏ trùng lặp), kèm ngày quay thưởng, tên hạng giải, vị trí/thứ tự giải nếu có, URL trang nguồn và thời điểm thu thập. Bỏ qua hoàn toàn quảng cáo, banner, liên kết tài trợ, kết quả của đài/tỉnh khác, bảng thống kê/dự đoán có sẵn trên trang và các thành phần điều hướng. Chỉ thu thập dữ liệu kết quả quan sát và thông tin truy xuất nguồn; không thực hiện thống kê hay dự đoán ở bước trích xuất.",
+  "resolved_schema": {
+    "type": "object",
+    "properties": {
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "draw_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Draw date of the Tay Ninh lottery (XSTN) result (YYYY-MM-DD, Asia/Saigon)"
+            },
+            "prize_tier": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Prize tier name from Giai Dac biet to Giai Tam"
+            },
+            "prize_position": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Order or position of the winning number within the prize tier, if available"
+            },
+            "winning_number": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Exact winning number preserved as a string including leading zeros, without deduplication"
+            },
+            "source_url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Source page URL from which the record was extracted"
+            },
+            "collected_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Timestamp when the record was collected"
+            }
+          },
+          "required": [
+            "draw_date",
+            "prize_tier",
+            "prize_position",
+            "winning_number",
+            "source_url",
+            "collected_at"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "items"
+    ],
+    "additionalProperties": false
+  },
+  "learned_css_selectors": null,
+  "items": [
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Đặc biệt",
+      "prize_position": 1,
+      "winning_number": "725653",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 1,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "7ea24b468f947484"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Nhất",
+      "prize_position": 1,
+      "winning_number": "73520",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 2,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "85c537d79f340327"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Nhì",
+      "prize_position": 1,
+      "winning_number": "23937",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 3,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "0a0dd375e035ecee"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Ba",
+      "prize_position": 1,
+      "winning_number": "18538",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 4,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "d448b9cb0a39223f"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Ba",
+      "prize_position": 2,
+      "winning_number": "28390",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 5,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "25ee22b268b1e146"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Tư",
+      "prize_position": 1,
+      "winning_number": "61920",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 6,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "0a6d6a086463a381"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Tư",
+      "prize_position": 2,
+      "winning_number": "66056",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 7,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "a37a11bffe73a97c"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Tư",
+      "prize_position": 3,
+      "winning_number": "18403",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 8,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "30df85495f92566e"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Tư",
+      "prize_position": 4,
+      "winning_number": "27244",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 9,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "3c3d78c34322a5b2"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Tư",
+      "prize_position": 5,
+      "winning_number": "51080",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 10,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "460fec2489e290e0"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Tư",
+      "prize_position": 6,
+      "winning_number": "90449",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 11,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "817340ad1360a753"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Tư",
+      "prize_position": 7,
+      "winning_number": "75677",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 12,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "7347e80232c3a51b"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Năm",
+      "prize_position": 1,
+      "winning_number": "9262",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 13,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "a75d2eff4a5b2bb6"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 1,
+      "winning_number": "3498",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 14,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "cbb472430157bbd4"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 2,
+      "winning_number": "9869",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 15,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "7fac562ca323e6bf"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 3,
+      "winning_number": "6977",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 16,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "8d545fd6c7638291"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Bảy",
+      "prize_position": 1,
+      "winning_number": "088",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 17,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "b7c86082d3055553"
+      }
+    },
+    {
+      "draw_date": "2026-11-26",
+      "prize_tier": "Giải Tám",
+      "prize_position": 1,
+      "winning_number": "22",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 18,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "59106547c4d29d1a"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Đặc biệt",
+      "prize_position": 1,
+      "winning_number": "092492",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 19,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "62b3827c2a526537"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Nhất",
+      "prize_position": 1,
+      "winning_number": "80399",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 20,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "cc82444f5973d07d"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Nhì",
+      "prize_position": 1,
+      "winning_number": "93361",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 21,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "825026e7f7e0a37c"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Ba",
+      "prize_position": 1,
+      "winning_number": "17022",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 22,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "75571ea482692975"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Ba",
+      "prize_position": 2,
+      "winning_number": "12493",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 23,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "dec4723bf3bd6783"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Tư",
+      "prize_position": 1,
+      "winning_number": "28295",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 24,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "b1b5640327427cc8"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Tư",
+      "prize_position": 2,
+      "winning_number": "12321",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 25,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "c0a63f5f5fab4105"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Tư",
+      "prize_position": 3,
+      "winning_number": "18950",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 26,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "8c639385bfad270a"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Tư",
+      "prize_position": 4,
+      "winning_number": "41216",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 27,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "005e7e8efab6902e"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Tư",
+      "prize_position": 5,
+      "winning_number": "43115",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 28,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "afd83ae788804afe"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Tư",
+      "prize_position": 6,
+      "winning_number": "51428",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 29,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "e61296093937d849"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Tư",
+      "prize_position": 7,
+      "winning_number": "03139",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 30,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "1dcda895698c6dbb"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Năm",
+      "prize_position": 1,
+      "winning_number": "3000",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 31,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "6860e2dd25126255"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 1,
+      "winning_number": "2326",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 32,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "57b33a4b5358a448"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 2,
+      "winning_number": "3425",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 33,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "75ffb5c755bb43f8"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 3,
+      "winning_number": "6802",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 34,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "f8474e0b6ceb792f"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Bảy",
+      "prize_position": 1,
+      "winning_number": "877",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 35,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "547e2012b142e427"
+      }
+    },
+    {
+      "draw_date": "2026-11-19",
+      "prize_tier": "Giải Tám",
+      "prize_position": 1,
+      "winning_number": "71",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 36,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "11f313b6ac2acd47"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Đặc biệt",
+      "prize_position": 1,
+      "winning_number": "086300",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 37,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "bfb090d242a6eb1d"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Nhất",
+      "prize_position": 1,
+      "winning_number": "97274",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 38,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "7df70fcca9eb1264"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Nhì",
+      "prize_position": 1,
+      "winning_number": "91332",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 39,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "b5387ce3c7548c36"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Ba",
+      "prize_position": 1,
+      "winning_number": "55440",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 40,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "907eb6ff459ad302"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Ba",
+      "prize_position": 2,
+      "winning_number": "13619",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 41,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "178f29eaf6e60d3c"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Tư",
+      "prize_position": 1,
+      "winning_number": "07004",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 42,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "a72004d81f0b8468"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Tư",
+      "prize_position": 2,
+      "winning_number": "59849",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 43,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "b7d2f67ad90f33ac"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Tư",
+      "prize_position": 3,
+      "winning_number": "63462",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 44,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "4b0f2157a1881816"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Tư",
+      "prize_position": 4,
+      "winning_number": "24504",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 45,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "db89fe8b28169b96"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Tư",
+      "prize_position": 5,
+      "winning_number": "35127",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 46,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "86b4ccecf3268a70"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Tư",
+      "prize_position": 6,
+      "winning_number": "74360",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 47,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "b3c1db91e9d8a377"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Tư",
+      "prize_position": 7,
+      "winning_number": "54872",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 48,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "a0166369a1522847"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Năm",
+      "prize_position": 1,
+      "winning_number": "0615",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 49,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "9909d8ef4e7b9394"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 1,
+      "winning_number": "3296",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 50,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "75e01d3377a80a2e"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 2,
+      "winning_number": "0352",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 51,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "f1c5047e1b3f0af7"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 3,
+      "winning_number": "8204",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 52,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "02695a84eaf819ce"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Bảy",
+      "prize_position": 1,
+      "winning_number": "842",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 53,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "fab8c17ea99ddd94"
+      }
+    },
+    {
+      "draw_date": "2026-11-12",
+      "prize_tier": "Giải Tám",
+      "prize_position": 1,
+      "winning_number": "10",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 54,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "dc436c9920c14385"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Đặc biệt",
+      "prize_position": 1,
+      "winning_number": "130920",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 55,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "aea0ecb91192b9df"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Nhất",
+      "prize_position": 1,
+      "winning_number": "25352",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 56,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "8dfa58d6f1521f91"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Nhì",
+      "prize_position": 1,
+      "winning_number": "27470",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 57,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "3494237353369b07"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Ba",
+      "prize_position": 1,
+      "winning_number": "16377",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 58,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "08e92be230898345"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Ba",
+      "prize_position": 2,
+      "winning_number": "70368",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 59,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "35711b158330e690"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Tư",
+      "prize_position": 1,
+      "winning_number": "65353",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 60,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "dfa8f278e969480b"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Tư",
+      "prize_position": 2,
+      "winning_number": "32986",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 61,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "24a779a80b2624d2"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Tư",
+      "prize_position": 3,
+      "winning_number": "32324",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 62,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "4acd7b3b97a1ad05"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Tư",
+      "prize_position": 4,
+      "winning_number": "96665",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 63,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "6f99cb6e5d8ecd1f"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Tư",
+      "prize_position": 5,
+      "winning_number": "72506",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 64,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "1349e41c03f35534"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Tư",
+      "prize_position": 6,
+      "winning_number": "72585",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 65,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "01f37cd4d3150e20"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Tư",
+      "prize_position": 7,
+      "winning_number": "63013",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 66,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "11e8901cc8d05e27"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Năm",
+      "prize_position": 1,
+      "winning_number": "5026",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 67,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "dfd94631b4709c5e"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 1,
+      "winning_number": "2907",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 68,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "214f7547a9b47dd8"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 2,
+      "winning_number": "4792",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 69,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "df40ff6c4ad31232"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 3,
+      "winning_number": "9673",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 70,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "91d1e113308f4e73"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Bảy",
+      "prize_position": 1,
+      "winning_number": "983",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 71,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "556578eb1096867d"
+      }
+    },
+    {
+      "draw_date": "2026-11-05",
+      "prize_tier": "Giải Tám",
+      "prize_position": 1,
+      "winning_number": "26",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 72,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "a789d8f883483137"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Đặc biệt",
+      "prize_position": 1,
+      "winning_number": "375284",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 73,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "d61eab5631e64a68"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Nhất",
+      "prize_position": 1,
+      "winning_number": "26571",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 74,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "0def263393cbf8d4"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Nhì",
+      "prize_position": 1,
+      "winning_number": "10417",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 75,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "2d660495d12e2c1a"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Ba",
+      "prize_position": 1,
+      "winning_number": "49657",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 76,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "6fac010150872e87"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Ba",
+      "prize_position": 2,
+      "winning_number": "19614",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 77,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "f3ce5bd07c42f24c"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Tư",
+      "prize_position": 1,
+      "winning_number": "67466",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 78,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "8b28cc6b4aad3693"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Tư",
+      "prize_position": 2,
+      "winning_number": "13899",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 79,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "6c55b90d02d11431"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Tư",
+      "prize_position": 3,
+      "winning_number": "69424",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 80,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "5e8455e727517f3b"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Tư",
+      "prize_position": 4,
+      "winning_number": "37310",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 81,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "87a2a0d0ba37b425"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Tư",
+      "prize_position": 5,
+      "winning_number": "02825",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 82,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "40dbc6ab5379f83b"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Tư",
+      "prize_position": 6,
+      "winning_number": "28924",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 83,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "824415bff22661b3"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Tư",
+      "prize_position": 7,
+      "winning_number": "19895",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 84,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "7f715bb21fd1de6c"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Năm",
+      "prize_position": 1,
+      "winning_number": "1293",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 85,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "b4d027c537fc3b9f"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 1,
+      "winning_number": "0969",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 86,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "9dc2c6d599c5ab8b"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 2,
+      "winning_number": "9301",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 87,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "9ba6aa3aad89a523"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 3,
+      "winning_number": "9684",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 88,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "83f386ed4739b036"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Bảy",
+      "prize_position": 1,
+      "winning_number": "009",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 89,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "00cb9f1e3d4e3668"
+      }
+    },
+    {
+      "draw_date": "2026-10-29",
+      "prize_tier": "Giải Tám",
+      "prize_position": 1,
+      "winning_number": "15",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 90,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "0d5d73834b1c7aaf"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Đặc biệt",
+      "prize_position": 1,
+      "winning_number": "058734",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 91,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "38edab8d140f2174"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Nhất",
+      "prize_position": 1,
+      "winning_number": "03697",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 92,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "0f01a3aede98d27a"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Nhì",
+      "prize_position": 1,
+      "winning_number": "40234",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 93,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "356d78a99a4a08bd"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Ba",
+      "prize_position": 1,
+      "winning_number": "37652",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 94,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "4f4e995d67505975"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Ba",
+      "prize_position": 2,
+      "winning_number": "14960",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 95,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "6dc5b5fa271cc282"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Tư",
+      "prize_position": 1,
+      "winning_number": "80107",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 96,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "7cd489bd819f9f5c"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Tư",
+      "prize_position": 2,
+      "winning_number": "54749",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 97,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "b7ffafe1f59dc448"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Tư",
+      "prize_position": 3,
+      "winning_number": "64858",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 98,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "6265d8329fc2b8d1"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Tư",
+      "prize_position": 4,
+      "winning_number": "41700",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 99,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "faa3a71c4826af1c"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Tư",
+      "prize_position": 5,
+      "winning_number": "35174",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 100,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "04a5753542742d2c"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Tư",
+      "prize_position": 6,
+      "winning_number": "91786",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 101,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "f41d2db27e1ffefa"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Tư",
+      "prize_position": 7,
+      "winning_number": "79270",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 102,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "aff9a6bd614db727"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Năm",
+      "prize_position": 1,
+      "winning_number": "8807",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 103,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "873314b6a645991e"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 1,
+      "winning_number": "0148",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 104,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "9f95f56e75f00f54"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 2,
+      "winning_number": "6332",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 105,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "eada71802e52b880"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 3,
+      "winning_number": "3319",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 106,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "74ba792f5c126a0d"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Bảy",
+      "prize_position": 1,
+      "winning_number": "133",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 107,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "898da6a2ba0e5bd2"
+      }
+    },
+    {
+      "draw_date": "2026-10-22",
+      "prize_tier": "Giải Tám",
+      "prize_position": 1,
+      "winning_number": "59",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 108,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "9928ce6bbfd9a12b"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Đặc biệt",
+      "prize_position": 1,
+      "winning_number": "636638",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 109,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "60b250f8e75e671e"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Nhất",
+      "prize_position": 1,
+      "winning_number": "30501",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 110,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "8167c8ee494f07eb"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Nhì",
+      "prize_position": 1,
+      "winning_number": "74151",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 111,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "1a4ff97217311b62"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Ba",
+      "prize_position": 1,
+      "winning_number": "86013",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 112,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "49818276fecdae73"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Ba",
+      "prize_position": 2,
+      "winning_number": "07895",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 113,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "235bf7413a0c0491"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Tư",
+      "prize_position": 1,
+      "winning_number": "41713",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 114,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "afe3b4a97e51063b"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Tư",
+      "prize_position": 2,
+      "winning_number": "60034",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 115,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "7eae67826d5a9211"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Tư",
+      "prize_position": 3,
+      "winning_number": "90237",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 116,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "48bd5d0009e5ef42"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Tư",
+      "prize_position": 4,
+      "winning_number": "42768",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 117,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "d43251f8a88eb85a"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Tư",
+      "prize_position": 5,
+      "winning_number": "61726",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 118,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "00a4775d6037a0d0"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Tư",
+      "prize_position": 6,
+      "winning_number": "60797",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 119,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "cf14ee66bc0850c9"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Tư",
+      "prize_position": 7,
+      "winning_number": "78798",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 120,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "5de70853a46a2d8e"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Năm",
+      "prize_position": 1,
+      "winning_number": "5423",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 121,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "e727e6263ec17cb2"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 1,
+      "winning_number": "9148",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 122,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "7be74377c64c9407"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 2,
+      "winning_number": "2440",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 123,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "6f86ac8bc852abff"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Sáu",
+      "prize_position": 3,
+      "winning_number": "2642",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 124,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "5ea40bfbebb355ee"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Bảy",
+      "prize_position": 1,
+      "winning_number": "775",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 125,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "ae808ad1bc7eb43b"
+      }
+    },
+    {
+      "draw_date": "2026-10-15",
+      "prize_tier": "Giải Tám",
+      "prize_position": 1,
+      "winning_number": "77",
+      "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "collected_at": "2026-12-03T08:33:54+07:00",
+      "_meta": {
+        "item_index": 126,
+        "page_index": 1,
+        "source_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "seed_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+        "domain": "xskt.vn",
+        "source_title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+        "extraction_method": "llm",
+        "extracted_at": "2026-12-03T01:36:20.930816Z",
+        "content_hash": "854e3170be0b54fb"
+      }
+    }
+  ],
+  "pages": [
+    {
+      "page_index": 1,
+      "url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "final_url": "https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh",
+      "title": "XSTN – Kết Quả Xổ Số Tây Ninh – XS Tây Ninh – SXTN",
+      "status_code": 200,
+      "success": true,
+      "extraction_method": "llm",
+      "items_count": 126,
+      "unique_new_items": 126,
+      "duration_s": 158.542233958,
+      "tokens_used": 40640,
+      "cost_usd": 0.0,
+      "screenshot_path": "outputs/scrape_analysis_32c7257069/screenshots/page_1.png",
+      "error": null,
+      "warnings": [
+        "Chunk 2: model returned an empty items array."
+      ],
+      "cache_hit": false
+    }
+  ],
+  "telemetry": {
+    "total_duration_s": 183.616905,
+    "avg_page_duration_s": 158.542233958,
+    "pages_requested": 1,
+    "pages_succeeded": 1,
+    "pages_failed": 0,
+    "raw_items_extracted": 126,
+    "unique_items_extracted": 126,
+    "duplicates_dropped": 0,
+    "items_limit_dropped": 0,
+    "cache_hits": 0,
+    "deterministic_hits": 0,
+    "llm_calls": 1,
+    "prompt_tokens": 20798,
+    "completion_tokens": 19842,
+    "total_tokens": 40640,
+    "total_cost_usd": 0.0
+  },
+  "auth_events": [
+    "Loaded saved session profile for 'xskt.vn'",
+    "Auth challenge at https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh: HTTP 403 Unauthorized/Forbidden",
+    "Authentication resolved for https://xskt.vn/xstn-ket-qua-xo-so-tay-ninh"
+  ],
+  "warnings": [
+    "Account-backed AI uses your provider's account limits. USD totals exclude account-plan usage.",
+    "Chunk 2: model returned an empty items array."
+  ],
+  "errors": [],
+  "output_dir": "outputs/scrape_analysis_32c7257069",
+  "exported_files": {
+    "json": "outputs/scrape_analysis_32c7257069/data.json",
+    "csv": "outputs/scrape_analysis_32c7257069/data.csv",
+    "markdown": "outputs/scrape_analysis_32c7257069/report.md",
+    "html": "outputs/scrape_analysis_32c7257069/report.html"
+  }
+}

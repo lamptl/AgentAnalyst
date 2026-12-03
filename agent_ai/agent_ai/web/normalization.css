@@ -8,6 +8,7 @@
 .prompt-normalizer button { font: inherit; color: var(--text-primary); background: var(--bg-elevated); border: 1px solid var(--border-hairline); border-radius: var(--radius-control, 8px); padding: var(--space-2, 8px) var(--space-3, 12px); min-height: 40px; cursor: pointer; }
 .prompt-normalizer button:hover { border-color: var(--accent); }
 .prompt-normalizer button:active { background: var(--bg-input); }
+.prompt-normalizer [data-normalize-apply] { border-color: var(--accent); margin-top: var(--space-3, 12px); font-weight: 600; }
 .prompt-normalizer :focus-visible { outline: 2px solid var(--border-focus); outline-offset: 3px; }
 .prompt-normalizer button:disabled, .prompt-normalizer input:disabled { opacity: .5; cursor: default; }
 .prompt-normalizer [role="alert"] { color: var(--status-error, var(--text-primary)); font-weight: 500; }

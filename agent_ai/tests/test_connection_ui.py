@@ -86,12 +86,16 @@ async def test_connect_choose_model_and_run_without_api_key(workbench, provider,
                 await page.locator('#sourcePaths').evaluate('details => details.open = true')
                 await page.locator('#goal').fill('Summarize the dataset and create a report.')
                 await page.locator("#dataSources").fill("/tmp/sample.json")
+                await page.locator('[data-normalize-preview]').click()
+                await page.locator('[data-normalize-apply]').click()
                 await page.locator("#analystForm").evaluate("form=>form.requestSubmit()")
                 await page.wait_for_function("document.getElementById('statusText').textContent === 'RUNNING'")
                 assert posts[0]["llm_model"] == model_id
             else:
                 await page.wait_for_function("model => document.getElementById('llmModel').value===model", arg=model_id)
                 await page.locator("#urls").fill("https://example.com")
+                await page.locator('[data-normalize-preview]').click()
+                await page.locator('[data-normalize-apply]').click()
                 await page.locator("#crawlForm").evaluate("form=>form.requestSubmit()")
                 await page.wait_for_function("document.getElementById('statusText').textContent === 'RUNNING'")
                 assert posts[0]["extraction"]["llm_model"] == model_id

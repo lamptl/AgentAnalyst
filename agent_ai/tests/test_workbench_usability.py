@@ -92,6 +92,8 @@ async def test_unfinished_website_input_does_not_block_running_saved_data():
         await page.locator('[data-input-tab="paneScrapeConfig"]').click()
         await page.locator('#quickSourceUrl').fill('unfinished-link')
         await page.locator('[data-input-tab="paneScraperOut"]').click()
+        await page.locator('[data-normalize-preview]').click()
+        await page.locator('[data-normalize-apply]').click()
         await page.locator(ui.form).evaluate('form => form.requestSubmit()')
         await page.wait_for_function("document.getElementById('statusText').textContent === 'RUNNING'")
         assert len(ui.jobs) == 1
@@ -110,6 +112,8 @@ async def test_ai_questions_can_be_answered_in_place_before_running(workbench):
         await page.locator('[data-normalize-answer]').fill('All published prizes, preserving 007 and 098.')
         await page.locator('[data-normalize-answers]').click()
         assert 'All published prizes, preserving 007 and 098.' in await page.locator(ui.field).input_value()
+        await page.locator('[data-normalize-preview]').click()
+        await page.locator('[data-normalize-apply]').click()
         await page.locator(ui.form).evaluate('form => form.requestSubmit()')
         await page.wait_for_function("document.getElementById('statusText').textContent === 'RUNNING'")
         assert len(ui.calls) == 2 and len(ui.jobs) == 1

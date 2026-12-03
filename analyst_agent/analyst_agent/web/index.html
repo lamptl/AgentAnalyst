@@ -1673,6 +1673,11 @@
     window.requestNormalizer = new PromptNormalizer({
       container: 'requestNormalizer',
       eligible: () => currentMode !== 'deterministic_only',
+      skillInfo: sid => allSkills.find(skill => skill.skill_id === sid),
+      capture: () => ({
+        export_formats: Array.from(document.querySelectorAll('.fmt-cb:checked')).map(cb => cb.value),
+        scrape_limits: configuredScrapeTasks.map(task => ({max_pages: task.max_pages, max_items: task.max_items})),
+      }),
       collect: () => ({workbench: 'analyst', goal: document.getElementById('goal').value.trim(),
         extraction_prompts: configuredScrapeTasks.map(task => task.prompt),
         urls: configuredScrapeTasks.flatMap(task => task.urls),
@@ -1688,13 +1693,19 @@
           if (result.restore_params && 'scenario_metric' in result.restore_params) {
             document.getElementById('scenarioMetric').value = result.restore_params.scenario_metric || '';
           }
+          if (result.restore_state) {
+            const formats = new Set(result.restore_state.export_formats);
+            document.querySelectorAll('.fmt-cb').forEach(cb => { cb.checked = formats.has(cb.value); });
+            configuredScrapeTasks.forEach((task, index) => Object.assign(task, result.restore_state.scrape_limits[index]));
+            renderConfiguredScrapeTasks();
+          }
           renderSkillsGrid();
           return;
         }
         const availableIds = new Set(allSkills.map(sk => sk.skill_id));
         let skillsChanged = false;
         (result.recommended_skills || []).forEach(sid => {
-          if ((!availableIds.size || availableIds.has(sid)) && !selectedSkills.has(sid)) {
+          if (availableIds.has(sid) && !selectedSkills.has(sid)) {
             selectedSkills.add(sid);
             skillsChanged = true;
           }
@@ -1702,7 +1713,7 @@
         const rp = result.recommended_params || {};
         if (rp.scenario_metric) {
           document.getElementById('scenarioMetric').value = rp.scenario_metric;
-          if ((!availableIds.size || availableIds.has('forecast_prediction')) && !selectedSkills.has('forecast_prediction')) {
+          if (availableIds.has('forecast_prediction') && !selectedSkills.has('forecast_prediction')) {
             selectedSkills.add('forecast_prediction');
             skillsChanged = true;
           }
@@ -1718,7 +1729,7 @@
             if (rp.max_pages != null) task.max_pages = rp.max_pages;
             if (rp.max_items != null) task.max_items = rp.max_items;
           });
-          if (typeof renderScrapeTasks === 'function') renderScrapeTasks();
+          renderConfiguredScrapeTasks();
         }
         if (skillsChanged || rp.scenario_metric) renderSkillsGrid();
       }
@@ -1807,6 +1818,11 @@
       connectJob(job_id);
       statusText.textContent = 'RUNNING';
       } catch (error) {
+        if (error.name === 'NormalizationReviewRequired') {
+          statusText.textContent = 'IDLE';
+          statusDot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+          return;
+        }
         statusText.textContent = 'FAILED';
         window.WorkbenchUI?.showError(error.message || 'Unable to reach the host. Please retry.');
         statusDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';

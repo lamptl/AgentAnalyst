@@ -50,6 +50,8 @@ async def workbench_page(workbench, scenario="success"):
                         "normalized_extraction_prompts": ["Normalized extraction instructions"] * len(value["extraction_prompts"]),
                         "assumptions": ['Two calendar months. <img src=x onerror="window.__pwned=1">'],
                         "warnings": ["Historical frequency does not prove a future probability."],
+                        "recommended_skills": ["slide_deck_builder", "forecast_prediction"] if scenario == "recommendations" and value["workbench"] == "analyst" else [],
+                        "recommended_params": {"scenario_metric": "price_num", "export_formats": ["csv"], "max_pages": 12, "max_items": 50} if scenario == "recommendations" else {},
                         "questions": ["Which prize groups?"] if needs_answers else [],
                         "ready": not needs_answers, "model": "codex/test-model"})
                 elif path == "/api/jobs" and request.method == "POST":
@@ -93,7 +95,9 @@ async def test_preview_run_reuses_normalized_request_and_preserves_config(workbe
     async with workbench_page(workbench) as ui:
         page = ui.page
         await page.locator('[data-normalize-preview]').click()
-        await page.wait_for_function("document.querySelector('[data-normalize-status]').textContent.startsWith('Request normalized.')")
+        await page.locator('[data-normalize-apply]').wait_for()
+        assert (await page.locator(ui.field).input_value()).startswith("Original")
+        await page.locator('[data-normalize-apply]').click()
         assert (await page.locator(ui.field).input_value()).startswith("Normalized")
         assert len(ui.calls) == 1
         assert ui.calls[0]["timezone"] == "Asia/Saigon" or ui.calls[0]["timezone"] == "Asia/Ho_Chi_Minh"
@@ -143,14 +147,88 @@ async def test_restore_and_manual_edits_invalidate_cached_result(workbench):
         page = ui.page
         before = await page.locator(ui.field).input_value()
         await page.locator('[data-normalize-preview]').click()
-        await page.wait_for_function("!document.querySelector('[data-normalize-restore]').hidden")
+        await page.locator('[data-normalize-apply]').click()
         await page.locator('[data-normalize-restore]').click()
         assert await page.locator(ui.field).input_value() == before
         await page.locator(ui.field).fill("Updated user request")
         await page.locator('[data-normalize-preview]').click()
-        await page.wait_for_function("!document.querySelector('[data-normalize-restore]').hidden")
+        await page.locator('[data-normalize-apply]').click()
         assert len(ui.calls) == 2
         assert "Updated user request" in str(ui.calls[1])
+        assert not ui.errors
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("workbench", ["analyst_agent", "scraper_agent"])
+async def test_run_waits_for_apply_and_reuses_review(workbench):
+    async with workbench_page(workbench) as ui:
+        await ui.page.locator(ui.form).evaluate("form => form.requestSubmit()")
+        await ui.page.wait_for_function("document.getElementById('statusText').textContent === 'IDLE'")
+        assert not ui.jobs
+        assert (await ui.page.locator(ui.field).input_value()).startswith("Original")
+        await ui.page.locator('[data-normalize-apply]').click()
+        await ui.page.locator(ui.form).evaluate("form => form.requestSubmit()")
+        await ui.page.wait_for_function("document.getElementById('statusText').textContent === 'RUNNING'")
+        assert len(ui.calls) == len(ui.jobs) == 1
+        assert not ui.errors
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", ["en", "vi"])
+async def test_apply_adds_recommended_skills_and_parameters_to_job(language):
+    async with workbench_page("analyst_agent", "recommendations") as ui:
+        page = ui.page
+        await page.locator(f'[data-language="{language}"]').click()
+        before = await page.evaluate("Array.from(selectedSkills)")
+        await page.locator('[data-normalize-preview]').click()
+        await page.locator('[data-normalize-apply]').wait_for()
+        assert await page.locator('[data-normalize-skills] li').count() == 2
+        assert "slide_deck_builder" not in await page.locator('[data-normalize-skills]').inner_text()
+        assert await page.evaluate("Array.from(selectedSkills)") == before
+        assert await page.evaluate("configuredScrapeTasks[0].max_pages") == 7
+        assert await page.locator('[data-normalize-apply]').inner_text() == ("Áp dụng" if language == "vi" else "Apply")
+        await page.locator('[data-normalize-apply]').focus()
+        await page.keyboard.press("Enter")
+        assert set(await page.evaluate("Array.from(selectedSkills)")) == set(before) | {"slide_deck_builder", "forecast_prediction"}
+        assert await page.locator('#scenarioMetric').input_value() == "price_num"
+        assert await page.locator('[data-normalize-apply]').is_hidden()
+        await page.locator(ui.form).evaluate("form => form.requestSubmit()")
+        await page.wait_for_function("document.getElementById('statusText').textContent === 'RUNNING'")
+        assert len(ui.calls) == len(ui.jobs) == 1
+        assert set(ui.jobs[0]["skills"]) == set(before) | {"slide_deck_builder", "forecast_prediction"}
+        assert ui.jobs[0]["scenario_metric"] == "price_num"
+        assert "csv" in ui.jobs[0]["export_formats"]
+        assert ui.jobs[0]["scrape_tasks"][0]["max_pages"] == 12
+        assert ui.jobs[0]["scrape_tasks"][0]["max_items"] == 50
+        assert not ui.errors
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("workbench", ["analyst_agent", "scraper_agent"])
+async def test_restore_after_apply_restores_skills_and_parameters(workbench):
+    async with workbench_page(workbench, "recommendations") as ui:
+        page = ui.page
+        before = await page.evaluate("requestNormalizer.key()")
+        await page.locator('[data-normalize-preview]').click()
+        await page.locator('[data-normalize-apply]').click()
+        assert await page.evaluate("requestNormalizer.key()") != before
+        await page.locator('[data-normalize-restore]').click()
+        assert await page.evaluate("requestNormalizer.key()") == before
+        assert not ui.errors
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("workbench", ["analyst_agent", "scraper_agent"])
+async def test_apply_does_not_overwrite_edits_after_preview(workbench):
+    async with workbench_page(workbench, "recommendations") as ui:
+        page = ui.page
+        await page.locator('[data-normalize-preview]').click()
+        await page.locator('[data-normalize-apply]').wait_for()
+        await page.locator(ui.field).fill("Edited after preview")
+        await page.locator('[data-normalize-apply]').click()
+        assert await page.locator(ui.field).input_value() == "Edited after preview"
+        assert not await page.locator('[data-normalize-restore]').is_visible()
+        assert await page.locator('[data-normalize-status]').get_attribute('role') == 'alert'
         assert not ui.errors
 
 
