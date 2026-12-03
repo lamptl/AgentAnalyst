@@ -603,13 +603,24 @@
     window.requestNormalizer = new PromptNormalizer({
       container: 'requestNormalizer',
       eligible: () => currentExtractMode === 'auto' || currentExtractMode === 'llm',
-      collect: () => ({workbench: 'scraper', goal: '',
-        extraction_prompts: [document.getElementById('prompt').value.trim() || 'Extract main content'],
-        urls: document.getElementById('urls').value.split('\n').map(value => value.trim()).filter(Boolean),
-        selected_skills: [], execution_mode: currentExtractMode,
-        model: (document.getElementById('llmModel').value === '__custom__'
-          ? document.getElementById('llmModelCustom').value.trim() : document.getElementById('llmModel').value) || null}),
-      apply: result => { document.getElementById('prompt').value = result.normalized_extraction_prompts[0]; }
+      collect: () => {
+        const mp = parseInt(document.getElementById('maxPages').value, 10);
+        const mi = parseInt(document.getElementById('maxItems').value, 10);
+        return {workbench: 'scraper', goal: '',
+          extraction_prompts: [document.getElementById('prompt').value.trim() || 'Extract main content'],
+          urls: document.getElementById('urls').value.split('\n').map(value => value.trim()).filter(Boolean),
+          selected_skills: [], execution_mode: currentExtractMode,
+          max_pages: Number.isFinite(mp) && mp >= 1 ? mp : null,
+          max_items: Number.isFinite(mi) && mi >= 1 ? mi : null,
+          model: (document.getElementById('llmModel').value === '__custom__'
+            ? document.getElementById('llmModelCustom').value.trim() : document.getElementById('llmModel').value) || null};
+      },
+      apply: result => {
+        document.getElementById('prompt').value = result.normalized_extraction_prompts[0];
+        const params = result.restore_params || result.recommended_params || {};
+        if (params.max_pages != null) document.getElementById('maxPages').value = String(params.max_pages);
+        if (params.max_items != null) document.getElementById('maxItems').value = String(params.max_items);
+      }
     });
     loadDefaults();
     window.addEventListener('ai-connection-changed', loadDefaults);
@@ -686,6 +697,8 @@
       const normalized = await window.requestNormalizer.prepare();
       if (normalized) {
         payload.extraction.prompt = normalized.normalized_extraction_prompts[0];
+        if (normalized.recommended_params?.max_pages != null) payload.params.max_pages = normalized.recommended_params.max_pages;
+        if (normalized.recommended_params?.max_items != null) payload.params.max_items = normalized.recommended_params.max_items;
         appendLog(`[request_normalization] Request normalized with ${normalized.model}.`, 'text-sky-400');
       }
       const res = await fetch('/api/jobs', {

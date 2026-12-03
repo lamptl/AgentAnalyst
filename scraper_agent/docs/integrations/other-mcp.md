@@ -4,7 +4,7 @@
 
 ---
 
-## 1. MCP Server Configuration (Windsurf, Cline, Zed, Gemini CLI...)
+## 1. MCP Server Configuration (Windsurf, Cline, Zed, Antigravity CLI...)
 
 Choose the `SCRAPER_LLM_MODEL` and environment variable matching your provider *(or omit `env` for **0-API-Key `markdown_only`** mode)*:
 
@@ -33,7 +33,7 @@ Choose the `SCRAPER_LLM_MODEL` and environment variable matching your provider *
 ### Configuration File Locations
 - **Windsurf:** `~/.codeium/windsurf/mcp_config.json`
 - **Cline (VS Code):** Open Cline → **MCP Servers** → **Configure MCP Servers** (`cline_mcp_settings.json`).
-- **Zed / Gemini CLI:** Add the `mcpServers` block to the tool's MCP configuration file.
+- **Zed / Antigravity CLI:** Add the `mcpServers` block to the tool's MCP configuration file.
 
 ---
 
@@ -47,5 +47,5 @@ Ideal for custom AI chatbots that need **Human-in-the-Loop (HITL) Auth** inside 
    ```
 2. **Authenticate:** Open `/` locally and retain the session cookie, or configure a token and send `Authorization: Bearer <token>`. WebSockets and downloads use the same principal. Separate named tokens have separate profiles and job access. Private crawl destinations require server-side network approval; see the package README.
 3. **Create a job:** `POST http://127.0.0.1:8000/api/jobs` (see schema at `GET /api/tools/schema` or `http://127.0.0.1:8000/docs`).
-3. **Stream live progress:** Connect to `ws://127.0.0.1:8000/ws/jobs/{job_id}`.
-4. **Handle mid-crawl auth:** When an `auth_challenge` event arrives, prompt the user in chat and submit `POST /api/jobs/{job_id}/auth/resume`.
+4. **Stream live progress:** Connect to `ws://127.0.0.1:8000/ws/jobs/{job_id}`.
+5. **Handle mid-crawl auth:** When an `auth_challenge` event arrives, prompt the user in chat and submit `POST /api/jobs/{job_id}/auth/resume`.

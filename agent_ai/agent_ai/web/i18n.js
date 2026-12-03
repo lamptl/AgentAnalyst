@@ -117,6 +117,7 @@
     'Run without AI review': 'Dùng yêu cầu hiện tại', 'Your clarified request': 'Yêu cầu sau khi làm rõ',
     'What AI clarified': 'Những điều AI đã làm rõ', 'Original request': 'Yêu cầu ban đầu',
     'Assumptions': 'Các giả định', 'Limitations': 'Điều cần lưu ý', 'Clarification needed': 'Cần làm rõ thêm',
+    'Auto-added skills': 'Kỹ năng tự động thêm', 'Auto-applied parameters': 'Tham số tự động áp dụng',
     'Add your answers': 'Bổ sung câu trả lời', 'Add answers to my request': 'Thêm câu trả lời vào yêu cầu',
     'Answer this question...': 'Nhập câu trả lời...', 'Please answer each question before continuing.': 'Hãy trả lời các câu hỏi trước khi tiếp tục.',
     'Answers added. Run the task when you are ready.': 'Đã thêm câu trả lời vào yêu cầu. Bạn có thể bắt đầu khi sẵn sàng.',

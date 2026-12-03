@@ -1675,11 +1675,52 @@
       eligible: () => currentMode !== 'deterministic_only',
       collect: () => ({workbench: 'analyst', goal: document.getElementById('goal').value.trim(),
         extraction_prompts: configuredScrapeTasks.map(task => task.prompt),
-        urls: configuredScrapeTasks.flatMap(task => task.urls), selected_skills: Array.from(selectedSkills),
+        urls: configuredScrapeTasks.flatMap(task => task.urls),
+        selected_skills: Array.from(selectedSkills),
+        available_skills: allSkills.map(sk => sk.skill_id),
+        scenario_metric: document.getElementById('scenarioMetric').value.trim() || null,
         execution_mode: currentMode, model: getSelectedLlmModel()}),
       apply: result => {
         document.getElementById('goal').value = result.normalized_goal;
         configuredScrapeTasks.forEach((task, index) => { task.prompt = result.normalized_extraction_prompts[index]; });
+        if (Array.isArray(result.restore_skills)) {
+          selectedSkills = new Set(result.restore_skills);
+          if (result.restore_params && 'scenario_metric' in result.restore_params) {
+            document.getElementById('scenarioMetric').value = result.restore_params.scenario_metric || '';
+          }
+          renderSkillsGrid();
+          return;
+        }
+        const availableIds = new Set(allSkills.map(sk => sk.skill_id));
+        let skillsChanged = false;
+        (result.recommended_skills || []).forEach(sid => {
+          if ((!availableIds.size || availableIds.has(sid)) && !selectedSkills.has(sid)) {
+            selectedSkills.add(sid);
+            skillsChanged = true;
+          }
+        });
+        const rp = result.recommended_params || {};
+        if (rp.scenario_metric) {
+          document.getElementById('scenarioMetric').value = rp.scenario_metric;
+          if ((!availableIds.size || availableIds.has('forecast_prediction')) && !selectedSkills.has('forecast_prediction')) {
+            selectedSkills.add('forecast_prediction');
+            skillsChanged = true;
+          }
+        }
+        if (Array.isArray(rp.export_formats) && rp.export_formats.length) {
+          const wanted = new Set(rp.export_formats);
+          document.querySelectorAll('.fmt-cb').forEach(cb => {
+            if (wanted.has(cb.value)) cb.checked = true;
+          });
+        }
+        if ((rp.max_pages != null || rp.max_items != null) && configuredScrapeTasks.length) {
+          configuredScrapeTasks.forEach(task => {
+            if (rp.max_pages != null) task.max_pages = rp.max_pages;
+            if (rp.max_items != null) task.max_items = rp.max_items;
+          });
+          if (typeof renderScrapeTasks === 'function') renderScrapeTasks();
+        }
+        if (skillsChanged || rp.scenario_metric) renderSkillsGrid();
       }
     });
     document.getElementById('modeGroup').addEventListener('click', () => window.requestNormalizer.refresh());
@@ -1739,9 +1780,17 @@
       const normalized = await window.requestNormalizer.prepare();
       if (normalized) {
         payload.goal = normalized.normalized_goal;
+        payload.scrape_tasks = configuredScrapeTasks.map(task => ({...task, urls: [...task.urls]}));
         payload.scrape_tasks.forEach((task, index) => { task.prompt = normalized.normalized_extraction_prompts[index]; });
+        payload.skills = Array.from(selectedSkills);
+        const updatedFormats = Array.from(document.querySelectorAll('.fmt-cb:checked')).map(cb => cb.value);
+        payload.export_formats = updatedFormats.length ? updatedFormats : payload.export_formats;
+        payload.scenario_metric = selectedSkills.has('forecast_prediction')
+          ? document.getElementById('scenarioMetric').value.trim() || null
+          : null;
+        const addedNote = normalized.recommended_skills?.length ? ` Added skills: ${normalized.recommended_skills.join(', ')}.` : '';
         appendLog({stage:'request_normalization', event_type:'progress', level:'info',
-          message:`Request normalized with ${normalized.model}. ${normalized.assumptions.length} stated assumption(s).`});
+          message:`Request normalized with ${normalized.model}. ${normalized.assumptions.length} stated assumption(s).${addedNote}`});
       }
       const res = await fetch('/api/jobs', {
         method: 'POST',

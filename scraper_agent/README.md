@@ -62,7 +62,7 @@ pip install -e ../agent_ai -e ".[dev]"
 # 2. Install Chromium for Playwright
 playwright install chromium
 
-# 3. Optional API-provider configuration (skip for Codex account sign-in)
+# 3. Optional API-provider configuration (skip for Codex / ChatGPT or Gemini / Google account sign-in)
 cp .env.example .env
 ```
 

@@ -56,6 +56,7 @@ Opens `http://127.0.0.1:8001` (runs independently alongside `scraper-agent serve
 
 ### Option 4: MCP Server (JSON-RPC 2.0 over stdio)
 ```bash
-<PATH_TO_VENV>/bin/analyst-agent-mcp
+<PATH_TO_VENV>/bin/analyst-agent mcp
+# (Equivalent standalone entrypoint: <PATH_TO_VENV>/bin/analyst-agent-mcp)
 ```
 Exposes `run_end_to_end_pipeline`, `analyze_scraped_data`, `list_data_skills`, `create_custom_data_skill`, `list_available_scrape_jobs`, `preview_repair_draft`, and `apply_repair_draft`.

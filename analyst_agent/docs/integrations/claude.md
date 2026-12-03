@@ -67,4 +67,4 @@ ln -s "<PATH_TO_ANALYST_REPO>/skills/data-analyst-agent" ~/.claude/skills/data-a
 
 ## Quick Verification
 Ask Claude Desktop or Claude Code:
-> *"Use `list_available_scrape_jobs` and then call `analyze_scraped_data` with `chart_power`, `forecast_prediction`, `slide_deck_builder`, and `project_improver`."*
+> *"Use `list_available_scrape_jobs` and then call `analyze_scraped_data` with `chart_power`, `forecast_prediction` (`scenario_metric: "price_num"`), `slide_deck_builder`, and `project_improver`."*

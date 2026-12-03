@@ -3,12 +3,23 @@
 > **Paths:** Use absolute paths. Replace `<PATH_TO_VENV>` with the virtual environment where `analyst-agent` is installed, and `<PATH_TO_ANALYST_REPO>` with the cloned `analyst_agent` directory.
 
 > **API Key vs. 0-API-Key Mode:**
-> - **0-API-Key (Recommended for Skill/MCP):** Omit `GEMINI_API_KEY` (or pass `mode: "deterministic_only"`). `analyst-agent` runs 0-token mechanical cleaning, statistics, Chart Power (`charts_dashboard.html`), Slide Deck (`slide_deck.html`), UI Prototype (`ui_prototype.html`), and Data Bug Doctor (`repaired_data.json`), returning structured JSON so **Antigravity can synthesize deeper commentary with its own built-in model**.
-> - **Internal Analyst LLM:** Provide `GEMINI_API_KEY` so `analyst-agent` runs its internal Stage 2 Coordinator and Stage 3 Specialists via LiteLLM directly.
+> - **0-API-Key — Deterministic (Recommended for Skill/MCP):** Omit `GEMINI_API_KEY` (or pass `mode: "deterministic_only"`). `analyst-agent` runs 0-token dataset profiling, mechanical cleaning, statistics, Chart Power (`charts_dashboard.html`), Slide Deck (`slide_deck.html`), UI Prototype (`ui_prototype.html`), and Data Bug Doctor (`repaired_data.json`), returning structured JSON so **Antigravity can synthesize deeper commentary with its own built-in model**.
+> - **0-API-Key — Account-backed AI (Google / Codex):** Sign in via **AI Connection** in the local workbench (see [agent_ai/README.md](../../../agent_ai/README.md)); CLI and MCP automatically reuse that connection without any API key.
+> - **Internal Analyst LLM via API Key:** Provide `GEMINI_API_KEY` so `analyst-agent` runs its internal Stage 2 Coordinator and Stage 3 Specialists via LiteLLM directly.
 
 ---
 
-## Option 1: Install as a Skill (Recommended)
+## Quick 1-Command Setup (Skill + MCP Server)
+
+Run the bundled installer from the workspace root to symlink both `data-analyst-agent` and `isolated-bugfix` into `~/.gemini/config/skills/` and register `data-analyst-agent` in `~/.gemini/config/mcp_config.json`:
+
+```bash
+./scraper_agent/.venv/bin/python analyst_agent/scripts/install_antigravity.py
+```
+
+---
+
+## Option 1: Install as a Skill (Manual)
 
 1. *(Optional, for internal LLM)* Configure `GEMINI_API_KEY` in `analyst_agent/.env`:
    ```env

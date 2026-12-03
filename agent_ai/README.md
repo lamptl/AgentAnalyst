@@ -45,11 +45,11 @@ The same development dependencies include axe-core for browser accessibility tes
 
 ## Normalize requests before running
 
-Both workbenches include **Let AI clarify my request**, enabled by default when an AI model is configured. **Review with AI** rewrites the current goal and extraction instructions in their original language, displays the clarified request, and retains the original text under **Original request**. You can inspect assumptions under **What AI clarified**, edit the rewritten prompts, or choose **Restore original**. If AI asks questions, answer them directly in the form and select **Add answers to my request**. Running an unchanged preview reuses it instead of making another normalization call.
+Both workbenches include **Let AI clarify my request**, enabled by default when an AI model is configured. **Review with AI** rewrites the current goal and extraction instructions in their original language, displays the clarified request, and retains the original text under **Original request**. When the request explicitly asks for specific deliverables or limits, AI also recommends matching skills (`recommended_skills`) and parameters (`recommended_params`: `scenario_metric`, `export_formats`, `max_pages`, `max_items`) and automatically applies them to the form. You can inspect assumptions and auto-applied skills/parameters under **What AI clarified**, edit the rewritten prompts, or choose **Restore original** (which restores prompts, skills, and parameters). If AI asks questions, answer them directly in the form and select **Add answers to my request**. Running an unchanged preview reuses it instead of making another normalization call.
 
-Normalization uses the selected account or configured API/local model and does not switch providers on failure. It sends only the goal, extraction instructions, source URLs, selected skill IDs, execution mode, model selection, and the browser's date/timezone. It does not send saved website credentials, local file contents, or reference-project contents. Each new normalization uses the selected AI's allowance; normalization usage is returned separately from job usage.
+Normalization uses the selected account or configured API/local model and does not switch providers on failure. It sends only the goal, extraction instructions, source URLs, selected/available skill IDs, current numeric limits/metric, execution mode, model selection, and the browser's date/timezone. It does not send saved website credentials, local file contents, or reference-project contents. Each new normalization uses the selected AI's allowance; normalization usage is returned separately from job usage.
 
-If the AI fails or requires a critical clarification, no job starts and the original inputs stay editable. Update the request and retry, or uncheck normalization to run the request as written. Deterministic analysis, Markdown extraction, and CSS extraction skip this step. This feature clarifies requests; it does not add extraction coverage, domain-specific calculations, new skills, or forecasting capabilities.
+If the AI fails or requires a critical clarification, no job starts and the original inputs stay editable. Update the request and retry, or uncheck normalization to run the request as written. Deterministic analysis, Markdown extraction, and CSS extraction skip this step. Normalization never recommends `isolated_bugfix` unless the user explicitly asks to repair repository source code, and it never fabricates unsupported capabilities or permissions.
 
 The local-only `POST /api/ai/normalize` endpoint is also available to integrations. It prepares prompts without creating a job; direct CLI/MCP and `/api/jobs` calls retain their existing behavior. Example body:
 
@@ -60,12 +60,13 @@ The local-only `POST /api/ai/normalize` endpoint is also available to integratio
   "extraction_prompts": ["Lấy đầy đủ kết quả Bến Tre trong khoảng ngày đã chọn"],
   "urls": ["https://xskt.vn/xsbt-ket-qua-xo-so-ben-tre/"],
   "selected_skills": ["executive_report", "trend_analysis"],
+  "available_skills": ["executive_report", "trend_analysis", "chart_power", "slide_deck_builder", "data_bug_doctor"],
   "timezone": "Asia/Ho_Chi_Minh",
   "reference_date": "2026-12-01"
 }
 ```
 
-The response contains `normalized_goal`, `normalized_extraction_prompts` in the input order, `assumptions`, `warnings`, `questions`, `ready`, original prompts, the selected `model`, date/timezone, and token usage. Only pass the normalized prompts into a job when `ready` is true. The workbench changes prompt text only; URLs, pagination, limits, skills, and authentication configuration stay under the user's control.
+The response contains `normalized_goal`, `normalized_extraction_prompts` in the input order, `recommended_skills`, `recommended_params`, `assumptions`, `warnings`, `questions`, `ready`, original prompts, the selected `model`, date/timezone, and token usage. Only pass the normalized prompts into a job when `ready` is true. URLs, authentication configuration, and reference-project permissions always remain under explicit user control.
 
 ## Credentials, usage, and access
 

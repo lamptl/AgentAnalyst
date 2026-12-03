@@ -4,7 +4,7 @@
 
 ---
 
-## 1. MCP Server Configuration (Windsurf, Cline, Zed, Gemini CLI...)
+## 1. MCP Server Configuration (Windsurf, Cline, Zed, Antigravity CLI...)
 
 Choose the `ANALYST_LLM_MODEL` and environment variable matching your provider *(or omit `env` for **0-API-Key `deterministic_only`** mode)*:
 
@@ -33,7 +33,7 @@ Choose the `ANALYST_LLM_MODEL` and environment variable matching your provider *
 ### Configuration File Locations
 - **Windsurf:** `~/.codeium/windsurf/mcp_config.json`
 - **Cline (VS Code):** Open Cline → **MCP Servers** → **Configure MCP Servers** (`cline_mcp_settings.json`).
-- **Zed / Gemini CLI:** Add the `mcpServers` block to the tool's MCP configuration file.
+- **Zed / Antigravity CLI:** Add the `mcpServers` block to the tool's MCP configuration file.
 
 ---
 

@@ -63,8 +63,16 @@
           this.message('Inputs changed. Copy the original text below, or normalize the updated request.', true);
           return;
         }
-        this.apply({normalized_goal: this.cache.original.goal,
-          normalized_extraction_prompts: this.cache.original.extraction_prompts});
+        this.apply({
+          normalized_goal: this.cache.original.goal,
+          normalized_extraction_prompts: this.cache.original.extraction_prompts,
+          restore_skills: this.cache.original.selected_skills || null,
+          restore_params: {
+            scenario_metric: this.cache.original.scenario_metric ?? null,
+            max_pages: this.cache.original.max_pages ?? null,
+            max_items: this.cache.original.max_items ?? null,
+          },
+        });
         this.cache = null;
         this.restore.hidden = true;
         this.root.querySelector('[data-normalize-result]').hidden = true;
@@ -113,7 +121,20 @@
       this.root.querySelector('[data-normalize-result]').hidden = false;
       const notes = this.root.querySelector('[data-normalize-notes]');
       notes.replaceChildren();
-      for (const [title, values] of [['Assumptions', result.assumptions], ['Limitations', result.warnings], ['Clarification needed', result.questions]]) {
+      const paramItems = [];
+      const rp = result.recommended_params || {};
+      if (rp.scenario_metric) paramItems.push(`scenario_metric: ${rp.scenario_metric}`);
+      if (rp.export_formats?.length) paramItems.push(`export_formats: ${rp.export_formats.join(', ')}`);
+      if (rp.max_pages != null) paramItems.push(`max_pages: ${rp.max_pages}`);
+      if (rp.max_items != null) paramItems.push(`max_items: ${rp.max_items}`);
+      const sections = [
+        ['Auto-added skills', result.recommended_skills],
+        ['Auto-applied parameters', paramItems],
+        ['Assumptions', result.assumptions],
+        ['Limitations', result.warnings],
+        ['Clarification needed', result.questions],
+      ];
+      for (const [title, values] of sections) {
         if (!values?.length) continue;
         const heading = document.createElement('p');
         heading.textContent = title;
@@ -129,8 +150,9 @@
       const text = (goal, prompts) => [goal, ...prompts.map((prompt, i) => `Extraction ${i + 1}:\n${prompt}`)].filter(Boolean).join('\n\n');
       this.root.querySelector('[data-normalize-original]').textContent = text(original.goal, original.extraction_prompts);
       this.root.querySelector('[data-normalize-prompts]').textContent = text(result.normalized_goal, result.normalized_extraction_prompts);
-      this.root.querySelector('[data-normalize-notes-wrap]').hidden = !(result.assumptions?.length || result.warnings?.length || result.questions?.length);
-      this.root.querySelector('[data-normalize-notes-wrap]').open = !result.ready;
+      const hasNotes = sections.some(([, values]) => values?.length);
+      this.root.querySelector('[data-normalize-notes-wrap]').hidden = !hasNotes;
+      this.root.querySelector('[data-normalize-notes-wrap]').open = !result.ready || Boolean(result.recommended_skills?.length || paramItems.length);
       this.root.querySelector('[data-normalize-questions]').hidden = result.ready;
       const fields = this.root.querySelector('[data-normalize-answer-fields]'); fields.replaceChildren();
       (result.questions || []).forEach((question, index) => {

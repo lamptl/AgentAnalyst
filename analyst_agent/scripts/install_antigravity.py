@@ -38,14 +38,17 @@ def install_for_antigravity() -> None:
     skills_dir = gemini_cfg_dir / "skills"
     skills_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Symlink global Antigravity skill
-    skill_dest = skills_dir / "data-analyst-agent"
-    if skill_dest.is_symlink() or skill_dest.exists():
+    # 1. Symlink global Antigravity skills (both data-analyst-agent and isolated-bugfix)
+    for skill_name in ("data-analyst-agent", "isolated-bugfix"):
+        src = repo_root / "skills" / skill_name
+        if not src.exists():
+            continue
+        skill_dest = skills_dir / skill_name
         if skill_dest.is_symlink():
             skill_dest.unlink()
-    if not skill_dest.exists():
-        skill_dest.symlink_to(skill_src)
-    print(f"[OK] Linked Antigravity Skill: {skill_dest} -> {skill_src}")
+        if not skill_dest.exists():
+            skill_dest.symlink_to(src)
+        print(f"[OK] Linked Antigravity Skill: {skill_dest} -> {src}")
 
     # 2. Register MCP server in ~/.gemini/config/mcp_config.json
     mcp_cfg_file = gemini_cfg_dir / "mcp_config.json"

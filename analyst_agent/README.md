@@ -45,6 +45,7 @@ Select one or more skills, or use `--skills all`, to process the same dataset in
    - Repeats checks after all selected skills finish. Unsupported skill enhancements are rejected and recorded. The score describes mechanical integrity, not factual confidence or semantic proof. LLM interpretations remain explicitly unchecked and produce `completed_with_warnings`.
 5. **Stage 5 — Multi-Format Publisher (`ReportPublisher`)**:
    - Exports customizable output formats: `analysis.json`, `insights.md`, `insights.html`, `enriched_data.csv`, `task_manifest.json`, plus per-skill HTML/JSON artifacts.
+   - `insights.html` safely renders skill Markdown into styled HTML tables/headings (XSS-escaped), and both `insights.md` and `insights.html` fold verbose technical verification diagnostics into a collapsible `<details>` appendix at the bottom of the report.
 
 ### 4. Web workbench and live progress
 - **Overall Progress Bar (`0%` $\rightarrow$ `100%`)** & **6-Stage Visual Pipeline Stepper** (`1. Scrape Data` $\rightarrow$ `2. Buffer Clean` $\rightarrow$ `3. Coordinator` $\rightarrow$ `4. Multi-Skills` $\rightarrow$ `5. Verifier` $\rightarrow$ `6. Publish`).
@@ -91,6 +92,20 @@ analyst-agent repair-apply REPAIR_DRAFT_ID --revision REVIEWED_REVISION --confir
 ```
 
 Generic bug lists can omit telemetry counts; impact remains unknown rather than fabricated. In the local browser, open **Choose folder**, enter the absolute project path, and click **Allow and select project** to grant access immediately. Grants are saved in `ANALYST_DATA_DIR/.reference-projects.json` and survive restarts; `.env` changes are unnecessary. Remote deployments must preconfigure `ANALYST_ALLOWED_REFERENCE_ROOTS`. Approval permits reading and draft preparation; applying a patch still requires its own review and confirmation. Repair storage (`ANALYST_DATA_DIR/remediations`) must be outside the target repository. This execution/apply workflow currently supports macOS and Linux. Selecting `isolated_bugfix` without `remediation` options produces `requires_input`, so CLI/MCP `--skills all` does not implicitly authorize a coding run. See the reusable [isolated-bugfix skill](skills/isolated-bugfix/SKILL.md).
+
+### Automatic dataset-shape profiling (7 data profiles)
+
+Before executing skills, `detect_dataset_profile` (`skills_engine/data_profiles.py`) classifies the dataset in 0 tokens into one of **7 structural profiles** and detects the preferred report language (`vi` or `en` from the user goal and dataset content):
+
+1. `crash_telemetry` — Application crash/error logs (handled by `CrashProfile`).
+2. `lottery_results` — Lottery draw feeds (e.g., `xskt.vn`): deterministically parses draw dates, splits concatenated multi-number prize tiers into `_parsed_prizes`, computes descriptive last-2-digit & leading-digit (0–9) frequencies, and reconciles against 30-draw archives.
+3. `commerce_catalog` — Product catalogs with pricing, ratings, and commercial attributes.
+4. `reviews_feedback` — Customer reviews/comments (enables Sentiment Distribution charts).
+5. `news_content` — Articles, news feeds, and content directories.
+6. `financial_metrics` — Quantitative KPI / numeric tables.
+7. `general` — General structured datasets.
+
+Each skill adapts its charts, quality checks, Q&A, slides, and alert candidates to the detected profile (for example, suppressing meaningless sentiment charts on non-opinion datasets and surfacing a clear goal-mismatch note if a commercial goal is run on non-commercial data).
 
 ### Crash telemetry and remediation analysis
 

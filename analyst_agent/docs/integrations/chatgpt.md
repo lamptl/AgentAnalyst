@@ -59,4 +59,4 @@ Or run the CLI directly from Codex terminal:
 
 ## Quick Verification
 Restart Codex CLI and prompt:
-> *"Use `data-analyst-agent` to run `chart_power`, `forecast_prediction`, and `project_improver` on the scraped data in `scraper_agent/outputs`."*
+> *"Use `data-analyst-agent` to run `chart_power`, `forecast_prediction` (with `scenario_metric="price_num"`), and `project_improver` on the scraped data in `scraper_agent/outputs`."*

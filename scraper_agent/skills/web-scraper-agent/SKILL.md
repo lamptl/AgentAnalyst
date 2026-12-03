@@ -15,7 +15,7 @@ Use this skill to delegate web scraping tasks to the `scraper-agent` CLI, MCP se
 
 ## How to Invoke
 
-Ensure the project virtual environment is activated or use `.venv/bin/scraper-agent` from the repository root (`python -m scraper_agent.cli` also works).
+Ensure the shared workspace virtual environment is activated or use `scraper_agent/.venv/bin/scraper-agent` from the workspace root (`python -m scraper_agent.cli` also works).
 
 ### Option 1: Non-interactive CLI (JSON output for Agents / `npx` wrappers)
 ```bash

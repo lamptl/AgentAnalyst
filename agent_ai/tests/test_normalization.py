@@ -148,3 +148,33 @@ async def test_api_model_is_exact_and_failures_do_not_fall_back(monkeypatch):
         assert response.status_code == 503
         assert "PRIVATE_PROVIDER_DETAILS" not in response.text
         assert complete.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_normalization_filters_recommended_skills_and_auto_adds_forecast_for_metric(monkeypatch):
+    save_preference(ConnectionPreference(provider="codex"))
+    data = result_data(
+        recommended_skills=["slide_deck_builder", "unknown_skill", "isolated_bugfix", "slide_deck_builder"],
+        recommended_params={"scenario_metric": "price_num", "export_formats": ["html", "csv"], "max_pages": 5},
+    )
+    monkeypatch.setattr(
+        normalization.runtime,
+        "complete_json",
+        AsyncMock(return_value=SimpleNamespace(data=data, prompt_tokens=10, completion_tokens=10)),
+    )
+    req = request_data(
+        selected_skills=["executive_report"],
+        available_skills=["executive_report", "slide_deck_builder", "forecast_prediction", "isolated_bugfix"],
+    )
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=make_app()), base_url="http://127.0.0.1") as client:
+        resp = await client.post("/api/ai/normalize", json=req)
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+    # Unknown skill & unrequested isolated_bugfix filtered out; forecast_prediction auto-added for scenario_metric
+    assert body["recommended_skills"] == ["slide_deck_builder", "forecast_prediction"]
+    assert body["recommended_params"] == {
+        "scenario_metric": "price_num",
+        "export_formats": ["html", "csv"],
+        "max_pages": 5,
+        "max_items": None,
+    }
